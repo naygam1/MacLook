@@ -147,7 +147,7 @@ static class Taskbar
 /// Keeps track of the app in front, full-screen games and the parts on screen.
 static class Shell
 {
-    public static Win Front; public static Dock Dock; public static readonly List<Bar> Bars = new(); static List<(RECT, float)> screens = new(); static List<Mon> mons = new(); static N.EventProc hook; static bool gaming; static int tick, tries; static long wait; static string other; static readonly List<RECT> hidden = new();
+    public static Win Front; public static Dock Dock; public static readonly List<Bar> Bars = new(); static List<(RECT, float)> screens = new(); static List<Mon> mons = new(); static N.EventProc hook; static bool gaming; static int tick, tries; static long wait, covered; static string other; static readonly List<RECT> hidden = new();
     public static bool Finder(Win w) => w == null || w.Exe.EndsWith(@"\explorer.exe", StringComparison.OrdinalIgnoreCase);
     public static void Aim(Win w) => Front = w; public static void Aim(Dock d) => Dock = d;
     /// Our settings window counts as an app of its own.
@@ -183,6 +183,7 @@ static class Shell
         var h = N.GetForegroundWindow(); if (h == 0) return false; N.GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId) return false;
         if (N.Class(h) is "Progman" or "WorkerW" or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "SnipOverlayRootWindow" or "ForegroundStaging" or "Shell_TrayWnd") return false;
         if (N.IsZoomed(h) && (N.GetWindowLongPtrW(h, -16) & 0xC00000) == 0xC00000) return false; // just maximized, not full screen
+        if ((N.GetWindowLongPtrW(h, -20) & 0x8000020) != 0 || N.GetPropW(h, "NonRudeHWND") != 0) return false; // an overlay of another program: the mouse goes through it, or it tells Windows itself that it is no full screen
         N.GetWindowRect(h, out var r); return r.L <= m.R.L && r.T <= m.R.T && r.R >= m.R.R && r.B >= m.R.B;
     }
     /// The screen the mouse is on.
@@ -200,6 +201,7 @@ static class Shell
     /// Full-screen games and videos get the whole screen, and the glass stops working until they are done.
     static void Fullscreen()
     {
+        if (!mons.Any(m => Covers(m) && !hidden.Contains(m.R))) covered = 0; else if (covered == 0) { covered = Environment.TickCount64; App.After("full", 150, Fullscreen); return; } else if (Environment.TickCount64 - covered < 140) return; // some windows fill the screen only for a moment, and everything would vanish and come back
         bool full = false; foreach (var m in mons) { bool c = Covers(m); if (m.Primary) full = c; foreach (var b in Bars) if (b.Mon.R.Equals(m.R)) b.Show(!c); if (c != hidden.Contains(m.R)) { if (c) hidden.Add(m.R); else hidden.Remove(m.R); Board.Hide(hidden.Contains); } }
         Dock.Show(!full); if (full == gaming) return; gaming = full; if (full) { var h = N.GetForegroundWindow(); App.Log($"makes room for a full screen: {Path.GetFileName(N.Describe(h).Exe)}, {N.Class(h)}"); } Lights.Aim(); HotKeys.Update(); if (full) { Mission.End(); Desk.Stop(); } else Desk.Start();
     }

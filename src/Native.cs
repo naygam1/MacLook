@@ -25,6 +25,7 @@ static unsafe partial class N
     [DllImport(U)] public static extern long SetWindowLongPtrW(IntPtr h, int i, long v);
     [DllImport(U)] public static extern IntPtr GetWindow(IntPtr h, uint c);
     [DllImport(U)] public static extern IntPtr GetAncestor(IntPtr h, uint f);
+    [DllImport(U, CharSet = CharSet.Unicode)] public static extern IntPtr GetPropW(IntPtr h, string name);
     [DllImport(U)] public static extern IntPtr WindowFromPoint(POINT p);
     [DllImport(U, CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
     [DllImport(U, CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
