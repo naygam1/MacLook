@@ -7,7 +7,7 @@ sealed class SettingsWindow : Surface
 {
     public static SettingsWindow Open; const int Pad = 44, Wd = 790, Hg = 640, Side = 212, CW = 512; const float X0 = Pad + Side + 30, Top = Pad + 56; static readonly (string name, string icon)[] pages = [("Appearance", "paintbrush_fill"), ("Dock", "rectangle_dock"), ("Menu Bar", "macwindow"), ("Icons", "app_fill"), ("Widgets", "square_grid_2x2_fill"), ("Mission Control", "rectangle_3_offgrid"), ("Stage Manager", "sidebar_left"), ("Control Center", "slider_horizontal_3"), ("General", "gear_alt_fill")];
     static readonly uint[] tints = [0x007AFF, 0x5E5CE6, 0xAF52DE, 0xFF2D55, 0xFF3B30, 0xFF9500, 0xFFCC00, 0x34C759, 0x30B0C7, 0x8E8E93];
-    int page, shown = -1; readonly Mon mon; float scroll, tall, cy; bool closing, hiding, reset; string edit = "", app = "Finder"; int ask; Action<int> heard; POINT grab; bool moving; (float x, float y, float w, float h) view; Art face;
+    int page, shown = -1; readonly Mon mon; float scroll, tall, cy; bool closing, hiding, reset; string edit = "", app = "Finder"; int ask; bool got; Action<int> heard; POINT grab; bool moving; (float x, float y, float w, float h) view; Art face;
 
     /// The pages, for the search.
     public static List<Entry> Pages(Mon m) => pages.Select((p, i) => new Entry { Name = p.name, Sym = p.icon, Say = "System Settings", Group = 1, Act = () => Toggle(m, i, true) }).ToList();
@@ -26,11 +26,12 @@ sealed class SettingsWindow : Surface
     protected override void Key(int k) { if (k == 27) Close(); }
     /// New keys are being chosen for a shortcut; until then every key comes here.
     public bool Asking => ask != 0;
-    void Ask(int id) { if (ask == id) return; ask = id; HotKeys.Update(); Dirty = true; }
+    void Ask(int id) { if (ask == id) return; ask = id; got = false; HotKeys.Update(); Dirty = true; }
     protected override IntPtr? Message(uint m, IntPtr w, IntPtr l)
     {
-        if (m == 0x106) return 0; if (m == 0x201) Ask(0); if (ask == 0 || m is not (0x100 or 0x104)) return base.Message(m, w, l); // 0x106: Windows would beep for Alt and a letter
-        int k = HotKeys.With((int)w); if (k != 0) { heard(k); Set.Changed(); } if (k != 0 || w == 27) Ask(0); return 0;
+        if (m == 0x106) return 0; if (m == 0x201) Ask(0); if (ask == 0 || m is not (0x100 or 0x101 or 0x104 or 0x105)) return base.Message(m, w, l); // 0x106: Windows would beep for Alt and a letter
+        if (m is 0x101 or 0x105) { if (got) Ask(0); return 0; } // not before the keys are let go, or holding them would open something at once
+        int k = HotKeys.With((int)w); if (k != 0) { heard(k); got = true; Set.Changed(); } else if (w == 27) Ask(0); return 0;
     }
 
     // ---- frame ----
@@ -78,7 +79,7 @@ sealed class SettingsWindow : Surface
     Row Keys(int id, string s, string sub, bool v, Action<bool> set, int keys, Action<int> put)
     {
         bool me = ask == id; var on = On(s, v, b => { set(b); HotKeys.Update(); }, me ? "With Ctrl, Alt or Win. Esc to cancel" : HotKeys.Taken.Contains(id) ? "These keys are taken already" : sub);
-        return on with { Draw = y => { on.Draw(y); if (Push("keys" + id, X0 + CW - 222, y + 25, 158, me ? "Press the new keys" : HotKeys.Name(keys), me)) { heard = k => { put(k); set(true); }; Ask(id); } } };
+        return on with { Draw = y => { on.Draw(y); if (Push("keys" + id, X0 + CW - 222, y + 25, 158, me && !got ? "Press the new keys" : HotKeys.Name(keys), me)) { heard = k => { put(k); set(true); }; Ask(id); } } };
     }
     /// One of many: a button that opens a list.
     Row Drop(string s, string[] names, int v, Action<int> set) => new(40, y =>
