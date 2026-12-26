@@ -1,0 +1,13 @@
+app/
+old/
+pins/
+myicons/
+src/obj/
+src/bin/
+src/icons/
+pins.txt
+settings.json*
+widgets.json*
+log.txt
+taskbar-state.txt
+*.user

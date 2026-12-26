@@ -1,0 +1,47 @@
+using Vortice.Mathematics;
+namespace MacLook;
+
+/// The controls that panels and the settings share.
+abstract partial class Surface
+{
+    /// Returns true while it is being moved. v goes from 0 to 1; ticks = it stops at so many places.
+    protected bool Slider(string id, float x, float y, float w, ref float v, Color4? fill = null, int ticks = 0)
+    {
+        bool moved = false; if (Drag(id, x - 6, y - 14, w + 12, 28)) { float n = Math.Clamp((MX - x - 10) / (w - 20), 0, 1); if (ticks > 1) n = MathF.Round(n * (ticks - 1)) / (ticks - 1); moved = n != v; v = n; }
+        float s = Ease(id + "v", v, .10f), big = Ease(id + "b", Active == id, .18f), k = x + 10 + (w - 20) * s; G.Box(x, y - 3, w, 6, 3, Look.Fill(1.6f)); G.Box(x, y - 3, k - x, 6, 3, fill ?? Look.Accent);
+        if (ticks > 1) for (int i = 0; i < ticks; i++) G.Box(x + 9.5f + (w - 20) * i / (ticks - 1), y + 7, 1, 4, 0, Look.Soft.At(.5f));
+        float kw = 24 + 5 * big, kh = 16 + 3 * big; G.Box(k - kw / 2 - 1, y - kh / 2, kw + 2, kh + 2, kh / 2 + 1, Look.Gray(0, .10f)); G.Box(k - kw / 2 - .5f, y - kh / 2 - .5f, kw + 1, kh + 1.5f, kh / 2 + .5f, Look.Gray(0, .14f)); G.Box(k - kw / 2, y - kh / 2, kw, kh, kh / 2, Look.Gray(1)); return moved;
+    }
+    /// Returns true when it was switched.
+    protected bool Switch(string id, float x, float y, bool on)
+    {
+        bool hit = Click(id, x - 4, y - 14, 46, 28); float t = Ease(id, on ? 1 : 0, .26f, .85f), p = Ease(id + "p", Active == id, .16f), c = Math.Clamp(t, 0, 1); G.Box(x, y - 10, 38, 20, 10, Look.Fill(1.9f)); if (c > 0) G.Box(x, y - 10, 38, 20, 10, Look.Accent.At(c));
+        float kw = 21 + 3 * p, kx = x + 2 + (34 - kw) * t; G.Box(kx - .5f, y - 7.5f, kw + 1, 16.5f, 8.25f, Look.Gray(0, .16f)); G.Box(kx, y - 8, kw, 16, 8, Look.Gray(1)); return hit;
+    }
+    protected bool Push(string id, float x, float y, float w, string text, bool main = false, float h = 26)
+    {
+        bool hit = Click(id, x, y - h / 2, w, h); float p = Ease(id, Active == id && Over(x, y - h / 2, w, h), .12f); G.Box(x, y - h / 2, w, h, h / 2, main ? Look.Accent : Look.Fill(1.5f)); if (p > .01f) G.Box(x, y - h / 2, w, h, h / 2, Look.Gray(Look.Dark ? 1 : 0, .14f * p)); G.Text(text, x + w / 2, y - .5f, 13, main ? Look.Gray(1) : Look.Ink, 500, 0, w - 12); return hit;
+    }
+    /// The three round buttons of a window. works = 1 for the red one, 2 for the yellow one and 4 for the green one, added up; the others are grey. Returns the one that was clicked, or -1.
+    protected int Buttons(float x, float y, int works)
+    {
+        int hit = -1; bool near = Over(x - 12, y - 16, 66, 32); (uint c, string s)[] l = [(0xFF5F57, "xmark"), (0xFEBC2E, "minus"), (0x28C840, "plus")];
+        for (int i = 0; i < 3; i++) { float at = x + i * 21; bool can = (works >> i & 1) != 0; G.Dot(at, y, 6.5f, can ? Look.C(l[i].c) : Look.Fill(1.8f)); if (!can) continue; if (near) G.Sym(l[i].s, at, y, 8.5f, Look.Gray(0, .55f)); if (Click("light" + i, at - 10.5f, y - 16, 21, 32)) hit = i; } return hit;
+    }
+}
+
+/// A line to type in, with a blinking mark at its end.
+sealed class Field
+{
+    public string Text = ""; bool still; readonly Surface on; readonly Action then;
+    public Field(Surface s, Action then = null) { on = s; this.then = then; App.Every("caret", 530, () => { still = !still; on.Dirty = true; }); }
+    public void Stop() => App.Stop("caret");
+    public void Draw(string hint, float x, float y, float size, float max)
+    {
+        float w = Text == "" ? 0 : G.Wide(Text, size), at = Math.Max(0, w - max); if (at > 0) G.Clip(new(x, y - size, max + 3, 2 * size)); G.Text(Text == "" ? hint : Text, x - at, y, size, Text == "" ? Look.Soft.At(.38f) : Look.Ink); if (!still) G.Box(x + 1 + w - at, y - size * .55f, 1.6f, size * 1.1f, .8f, Look.Accent); if (at > 0) G.Clip(null);
+    }
+    public void Char(char c)
+    {
+        var t = Text; if (c == 8) { if (t != "") t = t[..^1]; } else if (c == 127) t = ""; else if (c == 22) { try { t += System.Windows.Forms.Clipboard.GetText().ReplaceLineEndings(" "); } catch { } } else if (c >= 32) t += c; else return; if (t.Length > 120) t = t[..120]; still = false; on.Dirty = true; if (t == Text) return; Text = t; then?.Invoke();
+    }
+}

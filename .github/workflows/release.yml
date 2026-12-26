@@ -1,0 +1,25 @@
+# A version tag like v1.1 becomes a release: its message is the text, with the program to download.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"  # checkout leaves out the tag's message
+          # one file with .NET inside, so nobody has to install anything first
+          dotnet publish src/MacLook.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o MacLook/app
+          7z a MacLook.zip MacLook
+          gh release create "$TAG" MacLook.zip --verify-tag --title "Mac Look ${TAG#v}" --notes-from-tag
