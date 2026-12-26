@@ -11,6 +11,7 @@ center and a search that finds everything. One small program, and when you turn 
 - **Menu bar:** on every screen, with the menus of the app in front. Your hidden tray icons unfold behind the « arrows.
 - **Round window buttons:** red, yellow and green at the top left of your windows, instead of Windows' own.
 - **Mission Control:** Ctrl and ↑ shows all open windows side by side, Ctrl and ↓ those of the app in front. Hot corners work too.
+- **Stage Manager:** the app you use stands alone in the middle, the others wait at the side as small live pictures. Click one to switch, or drag it in to use both. Turn it on in the control center.
 - **Search:** finds apps, files, settings and actions such as "lock screen".
 - **Control center:** dark mode, music, sound, focus, microphone, screenshots and screen recording with sound.
 - **Widgets:** clock, calendar, weather, system, music, reminders, photos and more.

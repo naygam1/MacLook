@@ -148,8 +148,8 @@ static unsafe partial class N
         }, 0);
         Bare = l.Count > above; under = wait; return l;
     }
-    /// The last of the windows that always stay on top. What is put behind it lies in front of all others; a program in the background may do that, but not simply ask for the top.
-    public static IntPtr Top() { IntPtr last = 0; EnumWindows((h, _) => { if ((GetWindowLongPtrW(h, -20) & 8) != 0) last = h; return true; }, 0); return last; }
+    /// An invisible window of our own in front of all normal ones. What is put behind it lies in front, too: a program in the background may do that, but not simply ask for the top. Behind another program's window that always stays on top it would become one of those.
+    public static IntPtr Top() { if (mark == 0) mark = CreateWindowExW(0x8000080, "Static", "", 0x80000000, 0, 0, 0, 0, 0, 0, 0, 0); SetWindowPos(mark, -1, 0, 0, 0, 0, 0x13); SetWindowPos(mark, -2, 0, 0, 0, 0, 0x13); return mark; } static IntPtr mark;
     public static List<Win> Windows() => Handles().Select(Describe).ToList();
 
     public static bool TrashFull() { var i = new SHQUERYRBINFO { cb = sizeof(SHQUERYRBINFO) }; return SHQueryRecycleBinW(null, ref i) == 0 && i.items > 0; }

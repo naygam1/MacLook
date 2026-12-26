@@ -71,14 +71,14 @@ sealed class Stage : Surface
         if (Set.I.StageHide || N.IsZoomed(h)) return; var r = N.Frame(h); var a = Shell.Area(mon); int by = Right ? -Math.Min(r.R - a.R, Math.Max(r.L - a.L, 0)) : Math.Min(a.L - r.L, Math.Max(a.R - r.R, 0)); if (Right ? by >= 0 : by <= 0) return;
         N.GetWindowRect(h, out var w); N.SetWindowPos(h, 0, w.L + by, w.T, 0, 0, 0x4015); put[h] = new() { L = r.L + by, T = r.T, R = r.R + by, B = r.B };
     }
-    static RECT At(IntPtr h) => put.TryGetValue(h, out var r) ? r : N.IsIconic(h) && shots.TryGetValue(h, out var s) ? s.At : N.Frame(h);
+    static RECT At(IntPtr h) { if (put.TryGetValue(h, out var r)) return r; r = N.Frame(h); return (N.IsIconic(h) || r.L <= -30000) && shots.TryGetValue(h, out var s) ? s.At : r; }
     static Stage Home(IntPtr h) { var r = N.Frame(h); return all.MaxBy(s => N.Share(s.mon.R, r)); }
 
     /// Compares what is open with what is known, and puts everything in order. Called whenever a window comes, goes or gets the keyboard, and every two seconds.
     public static void Sync()
     {
         if (!On || Shell.Gaming || Genie.Cards || Mission.On || all.Any(s => s.held != null)) return; var open = N.Handles(out int under); if (N.Bare) return; long t = Environment.TickCount64; var front = N.GetAncestor(N.GetForegroundWindow(), 3); if (front == skip) front = 0; else skip = 0; put.Clear(); var fly = new List<Genie.Trip>(); var gone = new List<Group>();
-        foreach (var s in all) { s.Picture(); if (s.asleep.Count > 0 && open.Contains(front) && Home(front) == s && Fits(front, false)) s.Wake0(); bool rest = s.asleep.Count > 0 || t < s.woken; foreach (var g in s.Groups) g.Wins.RemoveAll(h => !open.Contains(h) || !(rest && N.IsIconic(h)) && !Fits(h, true)); s.line.RemoveAll(g => g.Wins.Count == 0); if (s.now?.Wins.Count == 0) s.now = null; }
+        foreach (var s in all) { s.Picture(); if (s.asleep.Count > 0 && open.Contains(front) && Home(front) == s && Fits(front, false)) s.Wake0(); foreach (var g in s.Groups) g.Wins.RemoveAll(h => !open.Contains(h) || !Sleeps(h) && !Fits(h, true)); s.line.RemoveAll(g => g.Wins.Count == 0); if (s.now?.Wins.Count == 0) s.now = null; }
         foreach (var h in shots.Keys.Where(h => !open.Contains(h)).ToList()) { shots[h].Pic?.Dispose(); shots.Remove(h); } foreach (var h in fresh.Keys.Where(h => !open.Contains(h) || N.IsIconic(h)).ToList()) fresh.Remove(h);
         foreach (var s in all) if (s.now != null) foreach (var h in s.now.Wins.ToList()) if (Home(h) is var to && to != s) { s.now.Wins.Remove(h); if (s.now.Wins.Count == 0) s.now = null; (to.now ??= new()).Wins.Insert(0, h); if (s.now == null) break; } // moved to another screen
         void Leave(Stage s, Group g) { if (g == null) return; s.line.Insert(0, g); gone.Add(g); }
@@ -112,7 +112,7 @@ sealed class Stage : Surface
     /// Brings a waiting group to the stage; what was there gets its place in the strip.
     void Pick(Group g)
     {
-        Genie.Land(); skip = 0; int i = line.IndexOf(g); if (i < 0) return; if (N.Bare) foreach (var s in all) { s.Rest(); s.Wake0(); } Wake0(); var l = Trips(g, i, true); line.RemoveAt(i); var old = now; now = g; if (old != null) { line.Insert(i, old); old.Away = true; l.InsertRange(0, Trips(old, i, false)); }
+        Genie.Land(); skip = 0; int i = line.IndexOf(g); if (i < 0) return; if (N.Bare) foreach (var s in all) s.Rest(); var l = Trips(g, i, true); Rouse(g); line.RemoveAt(i); var old = now; now = g; if (old != null) { line.Insert(i, old); old.Away = true; l.InsertRange(0, Trips(old, i, false)); }
         Key(In); Aim(); Go(l, g.Wins[0]); // our own window keeps the keyboard until it has landed: only who has it may hand it on
     }
     /// A window that waits is wanted, from the dock for example. False = it does not wait.
@@ -122,12 +122,18 @@ sealed class Stage : Surface
     /// A click on the desktop: everything on this screen moves to the side, and then the real desktop is there, so its icons can be used.
     void Clear()
     {
-        Pop.Down(); Genie.Land(); if (asleep.Count > 0) return; var l = new List<Genie.Trip>(); Key(N.GetShellWindow()); if (now is { } g) { line.Insert(0, g); now = null; g.Away = true; l = Trips(g, 0, false); Aim(); } Go(l, end: () => { if (On && now == null) { Rest(); if (asleep.Count == 0) return; App.After("rest" + mon.R.L + "," + mon.R.T, 300, () => { if (asleep.Count > 0) N.ShowWindow(cover, 0); }); } });
+        Pop.Down(); Genie.Land(); if (asleep.Count > 0) return; var l = new List<Genie.Trip>(); Key(N.GetShellWindow()); if (now is { } g) { line.Insert(0, g); now = null; g.Away = true; l = Trips(g, 0, false); Aim(); } Go(l, end: () => { if (On && now == null) { Rest(); if (asleep.Count == 0) return; App.After("rest" + mon.R.L + "," + mon.R.T, 300, () => { if (asleep.Count > 0) See(false); }); } });
     }
     /// Minimizes everything that would be seen here without the cover. Done like this a window keeps its place among the others.
-    void Rest() { foreach (var h in all.SelectMany(s => s.line).SelectMany(g => g.Wins)) if (!asleep.Contains(h) && N.Share(mon.R, At(h)) > 0) { asleep.Add(h); N.Still(h, true); N.ShowWindowAsync(h, 7); } slept = Environment.TickCount64; }
+    void Rest() { foreach (var h in all.SelectMany(s => s.line).SelectMany(g => g.Wins)) if (!asleep.Contains(h) && N.Share(mon.R, At(h)) > 20000) { asleep.Add(h); N.Still(h, true); N.ShowWindowAsync(h, 7); } slept = Environment.TickCount64; }
+    /// Shows or hides the cover without moving it among the other windows.
+    void See(bool on) => N.SetWindowPos(cover, 0, 0, 0, 0, 0, on ? 0x57u : 0x97u);
+    /// Minimized only because the desktop is or was in use, not by the person.
+    static bool Sleeps(IntPtr h) => N.IsIconic(h) && all.Any(s => s.asleep.Contains(h) || Environment.TickCount64 < s.woken);
     /// Brings it back under the cover.
-    void Wake0() { if (asleep.Count == 0) return; N.ShowWindow(cover, 8); bool soon = Environment.TickCount64 - slept < 1000; foreach (var h in asleep) if (soon || N.IsIconic(h)) N.ShowWindowAsync(h, 4); asleep.Clear(); woken = Environment.TickCount64 + 1500; }
+    void Wake0() { if (asleep.Count == 0) return; See(true); bool soon = Environment.TickCount64 - slept < 1000; foreach (var h in asleep) if (soon || N.IsIconic(h)) N.ShowWindowAsync(h, 4); asleep.Clear(); woken = Environment.TickCount64 + 1500; }
+    /// What the group needs to come to the stage of this screen.
+    void Rouse(Group g) { foreach (var s in all) if (s == this || N.Bare || s.asleep.Intersect(g.Wins).Any()) s.Wake0(); }
     /// The same for all screens. False = there was nothing to do.
     public static bool Up() { bool any = false; foreach (var s in all) if (s.asleep.Count > 0) { any = true; s.Wake0(); } return any; }
     static IntPtr Route(IntPtr h, uint m, IntPtr w, IntPtr l) { if (m == 0x21) return 3; if (m is 0x201 or 0x204) App.Post(() => { if (!Genie.Cards) all.Find(s => s.cover == h)?.Clear(); }); return N.DefWindowProcW(h, m, w, l); }
@@ -152,7 +158,7 @@ sealed class Stage : Surface
     {
         var (g, l) = held.Value; N.GetCursorPos(out var c); float k = 1.5f; for (int i = 0; i < l.Count; i++) { var t = l[i]; var d = t.S0 * k / 2; var m = new Vector2(c.X, c.Y) + new Vector2(14, -10) * (l.Count - 1 - i) * f * Z; t.To = [m - d, m + new Vector2(d.X, -d.Y), m + d, m + new Vector2(-d.X, d.Y)]; t.S1 = t.S0 * k; } Genie.Carry(l); if (Held) return;
         held = null; bool join = Right ? c.X < Strip.L : c.X >= Strip.R; join &= c.X >= mon.R.L && c.X < mon.R.R && c.Y >= mon.R.T && c.Y < mon.R.B && line.Contains(g); int at = Math.Max(line.IndexOf(g), 0); var next = Trips(g, at, join); for (int i = 0; i < Math.Min(l.Count, next.Count); i++) { next[^(i + 1)].From = l[^(i + 1)].To; next[^(i + 1)].S0 = l[^(i + 1)].S1; } Genie.Drop();
-        if (join) { line.Remove(g); (now ??= new()).Wins.InsertRange(0, g.Wins); g.Away = false; Key(In); Aim(); Go(next, g.Wins[0]); } else if (line.Contains(g)) Go(next); else Genie.Land();
+        if (join) { Rouse(g); line.Remove(g); (now ??= new()).Wins.InsertRange(0, g.Wins); g.Away = false; Aim(); Go(next, g.Wins[0]); } else if (line.Contains(g)) Go(next, now?.Wins[0] ?? N.GetShellWindow()); else Genie.Land();
     }
 
     // ---- the strip ----
@@ -205,7 +211,7 @@ sealed class Stage : Surface
     }
     protected override void Draw()
     {
-        if (Down) Pop.Down(); if (held != null) { App.Post(() => { if (held != null) Carry(); }); if (Held) Busy = true; } int n = Math.Min(line.Count, Most); float off = Ease("off", hide ? 1 : 0, .36f), side = Right ? 1 : -1, x = Right ? W - Wide * f : 0, top = H, low = 0; var move = new Vector2(side * off * Room, 0);
+        if (Down) Pop.Down(); if (held != null) { if (!Held) Key(In); App.Post(() => { if (held != null) Carry(); }); if (Held) Busy = true; } int n = Math.Min(line.Count, Most); float off = Ease("off", hide ? 1 : 0, .36f), side = Right ? 1 : -1, x = Right ? W - Wide * f : 0, top = H, low = 0; var move = new Vector2(side * off * Room, 0);
         for (int i = 0; i < n; i++)
         {
             var g = line[i]; float goal = Slot(i), y = Ease("y" + g.Id, goal, .40f), half = Step * f / 2; top = Math.Min(top, goal - half); low = Math.Max(low, goal + half); if (g.Away) continue; int many = Math.Min(g.Wins.Count, 3); string id = "g" + g.Id; bool over = !hide && Over(x, y - half, Wide * f, 2 * half); float lit = Ease("lit" + id, over, .16f), press = Ease("press" + id, over && Held && Active == id, .10f); Vector2 foot = default;
