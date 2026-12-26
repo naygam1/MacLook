@@ -48,7 +48,7 @@ To remove it, turn it off, then delete its folder and **Mac Look** in the Start 
 ## Good to know
 
 - It is new and has only run on a few PCs so far. If something looks wrong on yours, [write it here](https://github.com/naygam1/MacLook/issues) and add what the file `log.txt` in its folder says.
-- If it ever crashes, the Windows taskbar comes back by itself.
+- If it ever crashes or freezes, the Windows taskbar comes back and Mac Look starts again, all by itself.
 - While a full-screen game runs, it stays out of the way.
 - Your settings stay in its own folder. It only goes online for the weather, and asks for the city you picked.
 - Screen time only counts while its widget is on the desktop, forgets everything the next day, and never leaves your PC.

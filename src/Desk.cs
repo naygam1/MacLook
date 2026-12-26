@@ -55,7 +55,7 @@ static unsafe class Desk
         public void Pace(int ms) { if (pace == ms) return; pace = ms; if (!Still) ses.MinUpdateInterval = TimeSpan.FromMilliseconds(ms); }
         public bool Poll()
         {
-            if (Still)
+            if (gone) return false; if (Still)
             {
                 if (!busy && Environment.TickCount64 >= due) Print(); if (!Fresh || px == null) return false; Fresh = false; Changed.Clear(); Add(0, 0, R.W, R.H); Drop();
                 var p = G.Picture(px, size.Width, size.Height); tex = p.T; Srv = p.S; Lids.Clean(H, tex, size.Width); G.Ctx.GenerateMips(Srv); Count++; return true;
@@ -84,7 +84,8 @@ static unsafe class Desk
         const int Near = 24; // blur and bending reach this far past the edge of the glass
         void Add(int x, int y, int w, int h) => Changed.Add(new() { L = R.L + x - Near, T = R.T + y - Near, R = R.L + x + w + Near, B = R.T + y + h + Near });
         void Drop() { Srv?.Dispose(); Srv = null; tex?.Dispose(); tex = null; frame?.Dispose(); frame = null; }
-        public void Dispose() { gone = true; if (!Still) { ses.Dispose(); pool.Dispose(); } Drop(); }
+        /// In the background, because closing waits for an answer of Windows. While the main thread waits, Windows calls in there: that once closed the same copy twice, and the program waited for itself forever.
+        public void Dispose() { if (gone) return; gone = true; if (!Still) Task.Run(() => { try { ses.Dispose(); pool.Dispose(); } catch (Exception e) { App.Log(e); } }); Drop(); }
     }
 
     static Cap wall; static readonly Dictionary<IntPtr, Cap> caps = new(); static readonly HashSet<IntPtr> starting = new(); static readonly Dictionary<IntPtr, long> bad = new(); static List<Cap> under = new(); static bool on, told; static long retry;
