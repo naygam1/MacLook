@@ -63,13 +63,16 @@ static unsafe class App
     static void Try(Action a) { try { a(); } catch (Exception e) { Log(e); } }
     sealed class Main1 : SynchronizationContext { public override void Post(SendOrPostCallback d, object s) => App.Post(() => d(s)); }
 
+    static readonly Dictionary<string, (int n, double sum, double max)> cost = new(); static long reported = Environment.TickCount64; static TimeSpan cpu0;
+    static void Cost(string id, Action a) { long t0 = Stopwatch.GetTimestamp(); a(); double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; var c = cost.GetValueOrDefault(id); cost[id] = (c.n + 1, c.sum + ms, Math.Max(c.max, ms)); }
+    static void Report() { if (Environment.TickCount64 - reported < 10000) return; reported = Environment.TickCount64; var cpu = Process.GetCurrentProcess().TotalProcessorTime; Log($"COST {(cpu - cpu0).TotalSeconds:n1} s of work in 10 s: " + string.Join("; ", cost.OrderByDescending(c => c.Value.sum).Take(9).Select(c => $"{c.Key} {c.Value.n}x {c.Value.sum:n0} ms worst {c.Value.max:n0}"))); cost.Clear(); cpu0 = cpu; }
     /// One turn: messages, timers, new pictures, drawing. Returns true while something moves.
     public static bool Turn()
     {
         while (N.PeekMessageW(out var m, 0, 0, 0, 1)) { if (m.m == 0x312 && m.h == 0) { Try(() => HotKeys.Hit((int)m.w)); continue; } N.TranslateMessage(ref m); N.DispatchMessageW(ref m); }
-        for (int n = posts.Count; n > 0 && posts.TryDequeue(out var a); n--) Try(a);
-        long now = Environment.TickCount64; foreach (var (id, t) in timers.Where(t => t.Value.due <= now).ToList()) { if (t.every > 0) timers[id] = (now + t.every, t.every, t.act); else timers.Remove(id); Try(t.act); }
-        Try(Desk.Poll); bool busy = false; foreach (var s in Surface.All.ToArray()) if (s.Visible && !s.Covered && (s.Dirty || s.Busy)) { s.Render(); busy |= s.Busy; } return busy;
+        for (int n = posts.Count; n > 0 && posts.TryDequeue(out var a); n--) Try(() => Cost("post " + a.Method.DeclaringType?.Name + a.Method.Name, a));
+        long now = Environment.TickCount64; foreach (var (id, t) in timers.Where(t => t.Value.due <= now).ToList()) { if (t.every > 0) timers[id] = (now + t.every, t.every, t.act); else timers.Remove(id); Try(() => Cost("timer " + id, t.act)); }
+        Try(() => Cost("poll", Desk.Poll)); Report(); bool busy = false; foreach (var s in Surface.All.ToArray()) if (s.Visible && !s.Covered && (s.Dirty || s.Busy)) { Cost("draw " + (s is Widget q ? "widget " + q.P.Kind : s.GetType().Name), s.Render); busy |= s.Busy; } return busy;
     }
     static void Run()
     {

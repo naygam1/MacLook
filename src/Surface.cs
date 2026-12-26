@@ -184,7 +184,7 @@ sealed class Scene : IDisposable
     public void Update(Surface s)
     {
         int mg = s.Mg, w = s.PW + 2 * mg, h = s.PH + 2 * mg; if (Full == null) { Full = G.Target(w, h); half = G.Target((w + 1) / 2, (h + 1) / 2); Soft = G.Target((w + 1) / 2, (h + 1) / 2); }
-        if (stamp >= 0 && !Desk.On || stamp == Desk.Stamp && sigma == s.Sigma * s.Z && x == s.X && y == s.Y) return; stamp = Desk.Stamp; sigma = s.Sigma * s.Z; x = s.X; y = s.Y;
+        long now = s.Low ? Desk.Ground : Desk.Stamp; if (stamp >= 0 && !Desk.On || stamp == now && sigma == s.Sigma * s.Z && x == s.X && y == s.Y) return; stamp = now; sigma = s.Sigma * s.Z; x = s.X; y = s.Y;
         int l = x - mg, t = y - mg; var m = N.Monitors().OrderByDescending(m => Math.Max(0, Math.Min(m.R.R, x + s.PW) - Math.Max(m.R.L, x)) * (long)Math.Max(0, Math.Min(m.R.B, y + s.PH) - Math.Max(m.R.T, y))).First().R;
         Edge = Vector4.Clamp(new((m.L - l + 1f) / w, (m.T - t + 1f) / h, (m.R - l - 1f) / w, (m.B - t - 1f) / h), Vector4.Zero, Vector4.One); Desk.Paint(Full, l, t, 1, 0, s.Low); s.Under(Full); G.Blur(Full, half, Soft, sigma, Edge);
     }
