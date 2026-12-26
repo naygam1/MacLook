@@ -37,8 +37,6 @@ static unsafe partial class N
     [DllImport(U)] public static extern IntPtr SetWindowsHookExW(int kind, HookProc p, IntPtr module, uint thread);
     [DllImport(U)] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr w, IntPtr l);
     [DllImport(U)] public static extern bool UnhookWindowsHookEx(IntPtr hook);
-    [StructLayout(LayoutKind.Sequential)] public struct CURSORINFO { public int cb, flags; public IntPtr cursor; public POINT at; }
-    [DllImport(U)] public static extern bool GetCursorInfo(ref CURSORINFO i);
     [DllImport(U)] public static extern bool ShowWindowAsync(IntPtr h, int c);
     [DllImport(U)] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport(U)] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);

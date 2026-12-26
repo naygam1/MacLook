@@ -12,7 +12,7 @@ sealed class Stage : Surface
     /// At = where the window is seen. Again = it was maximized when it was put aside, and becomes so again on the stage.
     sealed class Shot { public Tex Pic; public int Count; public RECT At; public bool Full, Again; }
     const float Step = 136, Wide = 180, Turn = 25 * MathF.PI / 180, Eye = 700; // measured in units on a screen 1920 wide; Eye = how far away the one who looks at the turned cards is
-    static int ids; static readonly List<Stage> all = new(); static readonly Dictionary<IntPtr, Shot> shots = new(); static readonly Dictionary<IntPtr, long> fresh = new(); static readonly Dictionary<IntPtr, RECT> put = new(); static readonly List<IntPtr> side = new(); static IntPtr skip, grip; static bool bare, big; static long calm; static N.WndProc proc;
+    static int ids; static readonly List<Stage> all = new(); static readonly Dictionary<IntPtr, Shot> shots = new(); static readonly Dictionary<IntPtr, long> fresh = new(); static readonly Dictionary<IntPtr, RECT> put = new(); static readonly List<IntPtr> side = new(); static IntPtr skip, grip; static RECT from; static bool bare, big; static long calm; static N.WndProc proc;
     readonly Mon mon; readonly float f; readonly List<Group> line = new(); Group now, back; IntPtr cover, shell, thumb; readonly List<IntPtr> asleep = new(); long slept, woken; bool hide, peek, takes; long edge; (Group g, List<Genie.Trip> l)? held;
 
     public static bool On => all.Count > 0;
@@ -157,9 +157,9 @@ sealed class Stage : Surface
     // ---- moving windows by hand ----
     /// Windows does not let the mouse into the strip while it moves a window, it stops at its border.
     static bool Here(POINT c, RECT z) => c.X >= z.L - 3 && c.X < z.R + 3 && c.Y >= z.T && c.Y < z.B;
-    /// It is being made larger by its edge, not moved: the mouse shows it.
-    static bool Sized() { var i = new N.CURSORINFO { cb = Marshal.SizeOf<N.CURSORINFO>() }; return N.GetCursorInfo(ref i) && Enumerable.Range(32642, 4).Any(k => N.LoadCursorW(0, k) == i.cursor); }
-    public static void Hold(IntPtr h) { if (!On) return; grip = h; big = shots.TryGetValue(h, out var q) ? q.Full : N.IsZoomed(h); }
+    /// It is being made larger by its edge, not moved: then the opposite edge stays where it was.
+    static bool Sized() { N.GetWindowRect(grip, out var r); return (r.W != from.W || r.H != from.H) && (r.L == from.L || r.R == from.R) && (r.T == from.T || r.B == from.B); }
+    public static void Hold(IntPtr h) { if (!On) return; grip = h; N.GetWindowRect(h, out from); big = shots.TryGetValue(h, out var q) ? q.Full : N.IsZoomed(h); }
 
     static Thread ear; static uint earId; static N.EventProc moved; static N.HookProc heard; static IntPtr mouse; static volatile IntPtr leaves; static volatile RECT[] zones = []; static readonly ManualResetEventSlim free = new();
     /// Hears when a window is moved, and while it is, when the button is let go. On a thread of its own, so that the mouse never has to wait for the drawing.
