@@ -15,6 +15,7 @@ jobs:
           dotnet-version: 10.0.x
       - shell: pwsh
         run: |
+          ./.github/stage.ps1 -Exe README.md -Out probe -Probe *>&1 | Out-File probe.txt -Encoding utf8
           dotnet publish src/MacLook.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o MacLook/app -v q
           Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           ./.github/stage.ps1 -Exe MacLook/app/MacLook.exe -Out out *>&1 | Out-File out.txt -Encoding utf8
@@ -25,4 +26,4 @@ jobs:
           TOKEN: ${{ github.token }}
           TO: results-windows-latest
         run: |
-          mkdir -p r && cp -r out old out.txt old.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
+          mkdir -p r && cp -r out old probe out.txt old.txt probe.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"

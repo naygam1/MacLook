@@ -1,5 +1,5 @@
 # Clicks through Stage Manager on a clean PC, with coloured windows of its own, and takes pictures.
-param($Exe, $Out, [switch]$Hide)
+param($Exe, $Out, [switch]$Hide, [switch]$Probe)
 $ErrorActionPreference = 'Continue'; Add-Type -AssemblyName System.Windows.Forms, System.Drawing; New-Item -ItemType Directory -Force $Out | Out-Null; $Out = (Resolve-Path $Out).Path
 Add-Type -TypeDefinition @'
 using System; using System.Text; using System.Diagnostics; using System.Threading; using System.Collections.Generic; using System.Runtime.InteropServices;
@@ -12,6 +12,11 @@ public static class S {
   [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint b, out R r, uint f); [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on); [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId(); [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
   public static string Text(IntPtr h) { var s = new StringBuilder(200); GetWindowTextW(h, s, 200); return s.ToString(); } public static string Class(IntPtr h) { var s = new StringBuilder(200); GetClassNameW(h, s, 200); return s.ToString(); }
   public static string Place(IntPtr h) { R r; GetWindowRect(h, out r); return r.L + "," + r.T + " " + (r.X - r.L) + "x" + (r.B - r.T); } public static R Rect(IntPtr h) { R r; GetWindowRect(h, out r); return r; } public static R Work() { R r; SystemParametersInfoW(0x30, 0, out r, 0); return r; }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct DM { [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string n; public short sv, dv, size, ex; public int fields, x, y, o, fo; public short c, du, yr, tt, co; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string f; public short lp; public int bpp, w, h, fl, hz, a, b, d, e, g, i, j, k; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int n, ref DM m); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsW(ref DM m, uint f);
+  public static int Size(int w, int h) { var m = new DM(); m.size = (short)Marshal.SizeOf(typeof(DM)); EnumDisplaySettingsW(null, -1, ref m); m.w = w; m.h = h; m.fields = 0x180000; return ChangeDisplaySettingsW(ref m, 0); }
+  [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] static extern long GetWindowLongPtrW(IntPtr h, int i);
+  public static bool Put(IntPtr h, IntPtr after) { return SetWindowPos(h, after, 0, 0, 0, 0, 0x13); } public static IntPtr LastTop() { var last = IntPtr.Zero; EnumWindows((h, _) => { if (IsWindowVisible(h) && (GetWindowLongPtrW(h, -20) & 8) != 0) last = h; return true; }, IntPtr.Zero); return last; }
   static bool Mine(string t) { foreach (var n in new[] { "Alpha", "Beta", "Gamma", "Delta", "Epsilon" }) if (t.StartsWith(n)) return true; return false; }
   /// The coloured windows, the cover and the desktop, front to back.
   public static string Order() { var l = new List<string>(); var d = GetShellWindow(); EnumWindows((h, _) => { if (h == d) l.Add("[DESKTOP]"); else if (IsWindowVisible(h)) { var t = Text(h); if (Mine(t)) l.Add(IsIconic(h) ? "(" + t + ")" : t); else if (Class(h) == "MacLookStage") l.Add("[COVER]"); } return true; }, IntPtr.Zero); return string.Join(" > ", l) + "   keyboard: " + (Text(GetForegroundWindow()) + " " + Class(GetForegroundWindow())).Trim(); }
@@ -26,7 +31,7 @@ public static class S {
   public static IntPtr Yellow() { var hit = IntPtr.Zero; var mine = new HashSet<uint>(); foreach (var p in Process.GetProcessesByName("MacLook")) mine.Add((uint)p.Id); EnumWindows((h, l) => { uint pid; GetWindowThreadProcessId(h, out pid); R r; if (hit != IntPtr.Zero || !mine.Contains(pid) || !IsWindowVisible(h) || !GetWindowRect(h, out r) || r.X - r.L != 72 || r.B - r.T != 26) return true; hit = h; Click((r.L + r.X) / 2, (r.T + r.B) / 2); return true; }, IntPtr.Zero); return hit; }
 }
 '@ -ErrorAction Stop
-[void][S]::SetProcessDPIAware(); $clock = [Diagnostics.Stopwatch]::StartNew(); $n = 0; $jpg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'; $q = New-Object Drawing.Imaging.EncoderParameters 1; $q.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), 82L
+[void][S]::SetProcessDPIAware(); "screen: $([S]::Size(1920, 1080))"; Start-Sleep 1; $clock = [Diagnostics.Stopwatch]::StartNew(); $n = 0; $jpg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'; $q = New-Object Drawing.Imaging.EncoderParameters 1; $q.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), 82L
 function Grab { $b = New-Object Drawing.Bitmap 1920, 1080; $g = [Drawing.Graphics]::FromImage($b); try { $g.CopyFromScreen(0, 0, 0, 0, $b.Size) } catch { }; $g.Dispose(); $b }
 function Keep($b, $name) { $script:n++; $b.Save((Join-Path $Out ('{0:00}-{1}.jpg' -f $script:n, $name)), $jpg, $q); $b.Dispose() }
 function Say($t) { '{0,7:0.00}  {1,-44} {2}' -f $clock.Elapsed.TotalSeconds, $t, [S]::Order() }
@@ -37,7 +42,15 @@ $csc = Get-ChildItem C:\Windows\Microsoft.NET\Framework*\v4*\csc.exe | Select-Ob
 $app = Split-Path (Split-Path (Resolve-Path $Exe)); $path = (Resolve-Path $Exe).Path; Set-Content "$app\settings.json" ('{ "Stage": true, "StageHide": ' + "$([bool]$Hide)".ToLower() + ' }'); (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
 $p = @{}; function Win($name, $say) { $script:p[$name] = Start-Process "$Out\$name.exe" "$name $say" -PassThru; Start-Sleep -Milliseconds 900; $script:p[$name].Refresh() }
 Win 'Delta' '#8e44ad 100 100 700 500 max'; Win 'Alpha' '#c0392b 60 160 900 600 two'; Win 'Beta' '#2980b9 700 300 900 600'; Win 'Gamma' '#27ae60 1200 180 600 460'
-Say 'before'; explorer.exe $path; Start-Sleep 6; Shot 'start' 4000; "work area: $([S]::Work().L),$([S]::Work().T) to $([S]::Work().X),$([S]::Work().B); left edge: $([S]::At(90, (Card 0 3)))"
+Say 'before'
+if ($Probe) {
+  $a = $p['Alpha'].MainWindowHandle; $b = $p['Beta'].MainWindowHandle; $c = $p['Gamma'].MainWindowHandle; $d = [S]::GetShellWindow(); $r = [S]::Rect($c); [S]::Click($r.L + 300, $r.T + 200); Start-Sleep -Milliseconds 400; Say 'Gamma clicked'
+  function Try1($t, $h, $after) { $ok = [S]::Put($h, $after); Start-Sleep -Milliseconds 300; Say "$t ($ok)" }
+  Try1 'Alpha to the top' $a 0; Try1 'Alpha behind the front window' $a $c; Try1 'Beta behind Alpha' $b $a; Try1 'Beta to the bottom' $b 1; Try1 'Beta behind the last topmost one' $b ([S]::LastTop()); Try1 'Beta topmost' $b (-1); Try1 'Beta not topmost' $b (-2)
+  Try1 'Alpha to the bottom' $a 1; Try1 'Alpha under the desktop' $a $d; Try1 'desktop to the top' $d 0; Try1 'desktop behind Gamma' $d $c; Try1 'desktop behind Beta' $d $b; Shot 'desktop-raised' 500; Try1 'desktop to the bottom' $d 1; Try1 'Alpha behind Gamma again' $a $c
+  $p.Values | ForEach-Object { if (-not $_.HasExited) { $_.Kill() } }; Remove-Item "$Out\*.exe" -ErrorAction SilentlyContinue; exit 0
+}
+explorer.exe $path; Start-Sleep 6; Shot 'start' 4000; "work area: $([S]::Work().L),$([S]::Work().T) to $([S]::Work().X),$([S]::Work().B); left edge: $([S]::At(90, (Card 0 3)))"
 if ($Hide) {
   [S]::Move(900, 500); Shot 'hidden'; [S]::Move(1, 520); Film 'edge' 8; Shot 'edge-shown' 500; [S]::Move(900, 700); Shot 'edge-gone' 900
 } else {
