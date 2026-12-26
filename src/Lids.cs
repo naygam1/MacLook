@@ -15,6 +15,7 @@ static unsafe partial class N
     [DllImport(U)] public static extern bool IsHungAppWindow(IntPtr h);
     [StructLayout(LayoutKind.Sequential)] public struct PLACE { public uint cb, f, show; public POINT small, large; public RECT free; }
     [DllImport(U)] public static extern bool GetWindowPlacement(IntPtr h, ref PLACE p);
+    [DllImport(U)] public static extern bool SetWindowPlacement(IntPtr h, ref PLACE p);
     [DllImport(U)] public static extern uint GetDpiForWindow(IntPtr h);
     [DllImport(U)] public static extern bool PostThreadMessageW(uint thread, uint m, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();

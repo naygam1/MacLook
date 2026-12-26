@@ -9,8 +9,8 @@ sealed class Stage : Surface
 {
     /// Windows that come and go together, front to back. Away = on their way, so the strip does not draw them.
     sealed class Group { public readonly int Id = ++ids; public readonly List<IntPtr> Wins = new(); public bool Away; }
-    /// At = where the window is seen. Again = it was maximized when it was put aside, and becomes so again on the stage.
-    sealed class Shot { public Tex Pic; public int Count; public RECT At; public bool Full, Again; }
+    /// At = where the window is seen. Full = it is maximized, and Own is the place it has otherwise. Again = it was maximized when it was put aside, and becomes so again on the stage.
+    sealed class Shot { public Tex Pic; public int Count; public RECT At, Own; public bool Full, Again; }
     const float Step = 136, Wide = 180, Turn = 25 * MathF.PI / 180, Eye = 700; // measured in units on a screen 1920 wide; Eye = how far away the one who looks at the turned cards is
     static int ids; static readonly List<Stage> all = new(); static readonly Dictionary<IntPtr, Shot> shots = new(); static readonly Dictionary<IntPtr, long> fresh = new(); static readonly Dictionary<IntPtr, RECT> put = new(); static readonly List<IntPtr> side = new(); static IntPtr skip, grip; static bool bare, big; static long calm; static N.WndProc proc;
     readonly Mon mon; readonly float f; readonly List<Group> line = new(); Group now, back; IntPtr cover, shell, thumb; readonly List<IntPtr> asleep = new(); long slept, woken; bool hide, peek, takes; long edge; (Group g, List<Genie.Trip> l)? held;
@@ -182,9 +182,9 @@ sealed class Stage : Surface
     /// A window that is let go at the strip gets a card of its own. then = as soon as its picture can be seen. False = the mouse is not at the strip.
     static bool Leave(IntPtr h, Action then)
     {
-        N.GetCursorPos(out var c); if (all.Find(s => s.now?.Wins.Contains(h) == true) is not { Visible: true, hide: false } s || !Here(c, s.Strip)) return false; Genie.Land(); N.GetWindowRect(h, out var r); bool max = big; grip = 0;
+        N.GetCursorPos(out var c); if (all.Find(s => s.now?.Wins.Contains(h) == true) is not { Visible: true, hide: false } s || !Here(c, s.Strip)) return false; Genie.Land(); bool max = big && shots.ContainsKey(h); var own = max ? shots[h].Own : default; grip = 0;
         var g = new Group(); g.Wins.Add(h); s.now.Wins.Remove(h); if (s.now.Wins.Count == 0) s.now = null; s.line.Insert(0, g); g.Away = true; skip = h; var l = s.Trips(g, 0, false); s.Aim();
-        Go(l, s.now?.Wins[0] ?? N.GetShellWindow(), () => { if (!max || N.IsZoomed(h)) return; var a = Shell.Area(s.mon); N.SetWindowPos(h, 0, (a.L + a.R - r.W) / 2, (a.T + a.B - r.H) / 2, r.W, r.H, 0x4014); Spot(h).Again = true; }, then); return true;
+        Go(l, s.now?.Wins[0] ?? N.GetShellWindow(), () => { if (!max) return; var p = Place(h); p.free = own; p.f = 4; p.show = 8; N.SetWindowPlacement(h, ref p); if (!N.IsZoomed(h)) Spot(h).Again = true; }, then); return true;
     }
     /// The card that is being dragged: flat, under the mouse. Let go in the middle of the screen, its windows join those on the stage.
     void Carry()
@@ -238,7 +238,8 @@ sealed class Stage : Surface
     public static void Swap(IntPtr h) { foreach (var s in all) if (s.line.Find(g => g.Wins.Contains(h)) is { } g) { int i = s.line.IndexOf(g); s.line.RemoveAt(i); if (s.now != null) s.line.Insert(i, s.now); s.now = g; g.Wins.Remove(h); g.Wins.Insert(0, h); Order(); s.Aim(); } }
 
     /// Remembers where a window is: when it is minimized Windows no longer tells.
-    static Shot Spot(IntPtr h) { if (!shots.TryGetValue(h, out var s)) shots[h] = s = new(); if (N.Frame(h) is { W: > 1, L: > -30000 } r) { s.At = r; s.Full = N.IsZoomed(h); } return s; }
+    static N.PLACE Place(IntPtr h) { var p = new N.PLACE { cb = 44 }; N.GetWindowPlacement(h, ref p); return p; }
+    static Shot Spot(IntPtr h) { if (!shots.TryGetValue(h, out var s)) shots[h] = s = new(); if (N.Frame(h) is { W: > 1, L: > -30000 } r) { s.At = r; if (s.Full = N.IsZoomed(h)) s.Own = Place(h).free; } return s; }
     protected override void Before()
     {
         foreach (var g in line.Take(Most)) foreach (var h in g.Wins.Take(3)) { var s = Spot(h); if (Desk.Newer(h, ref s.Count) is { } n) G.Renew(ref s.Pic, n.pic, n.w, n.h); }
