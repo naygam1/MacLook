@@ -112,7 +112,7 @@ sealed class Stage : Surface
 
     /// The keyboard is with one of our strips or with a window that cannot be seen.
     static bool Idle(IntPtr h) => all.Any(s => s.In == h) || Waits(h) || Waits(N.GetAncestor(h, 3));
-    static bool Key(IntPtr h) { bool ok = N.SetForegroundWindow(h); if (!ok) N.SwitchToThisWindow(h, true); App.Log($"~ keyboard to {N.Class(h)} {N.Text(h)}: {ok}, has it: {N.Class(N.GetForegroundWindow())} {N.Text(N.GetForegroundWindow())}"); return ok; }
+    static bool Key(IntPtr h) { bool ok = N.Front(h); App.Log($"~ keyboard to {N.Class(h)} {N.Text(h)}: {ok}, has it: {N.Class(N.GetForegroundWindow())} {N.Text(N.GetForegroundWindow())}"); return ok; }
     // ---- changing places ----
     /// Brings a waiting group to the stage; what was there gets its place in the strip.
     void Pick(Group g)

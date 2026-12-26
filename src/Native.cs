@@ -33,7 +33,6 @@ static unsafe partial class N
     [DllImport(U)] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
     [DllImport(U)] public static extern IntPtr GetForegroundWindow();
     [DllImport(U)] public static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport(U)] public static extern void SwitchToThisWindow(IntPtr h, bool alt);
     public delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
     [DllImport(U)] public static extern IntPtr SetWindowsHookExW(int kind, HookProc p, IntPtr module, uint thread);
     [DllImport(U)] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr w, IntPtr l);
@@ -154,6 +153,8 @@ static unsafe partial class N
         }, 0);
         Bare = l.Count > above; under = wait; return l;
     }
+    /// Gives a window the keyboard. Windows only lets the program do it that was used last; an empty movement of the mouse counts as that.
+    public static bool Front(IntPtr h) { if (SetForegroundWindow(h)) return true; SendInput(1, [new INPUT()], sizeof(INPUT)); return SetForegroundWindow(h); }
     /// The open dialogs of a window, back to front, without those that always stay on top.
     public static List<IntPtr> Dialogs(IntPtr of)
     {
