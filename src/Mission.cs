@@ -18,15 +18,15 @@ sealed class Mission : Surface
     /// Opens or closes it. app = only the windows of this app.
     public static void Toggle(Item app = null)
     {
-        if (On) { Leave(); return; } if (Shell.Gaming) return; Pop.Down(); leaving = ready = false; one = app != null; var open = N.Windows().Where(w => !N.IsIconic(w.H)).Reverse().ToList(); Desk.Extra = open.Select(w => w.H).ToList(); Peek(true); foreach (var m in N.Monitors()) all.Add(new Mission(m));
+        if (On) { Leave(); return; } if (Shell.Gaming) return; Pop.Down(); Genie.Land(); leaving = ready = false; one = app != null; var open = N.Windows().Where(w => !N.IsIconic(w.H)).Reverse().ToList(); Desk.Extra = open.Select(w => w.H).ToList(); Peek(true); foreach (var m in N.Monitors()) all.Add(new Mission(m));
         void Add(Card c, RECT r) { long Share(Mission m) => Math.Max(0, Math.Min(m.mon.R.R, r.R) - Math.Max(m.mon.R.L, r.L)) * (long)Math.Max(0, Math.Min(m.mon.R.B, r.B) - Math.Max(m.mon.R.T, r.T)); var on = all.MaxBy(Share); c.At = c.To = on.Units(r); on.cards.Add(c); }
-        foreach (var w in open) { var i = Dock.Match(w); Add(new Card { H = w.H, Title = w.Title, Icon = i?.Art, Full = N.IsZoomed(w.H), Out = one && i != app }, N.Frame(w.H)); }
+        foreach (var w in open) { var i = Dock.Match(w); Add(new Card { H = w.H, Title = w.Title, Icon = i?.Art, Full = N.IsZoomed(w.H), Out = one && i != app }, Stage.Card(w.H) ?? N.Frame(w.H)); }
         if (SettingsWindow.Open is { Visible: true } s) { var r = s.Inner; Add(new Card { H = s.In, Title = "System Settings", Icon = Dock.Apps.FirstOrDefault(a => a.Launch == Dock.SettingsApp)?.Art, Pic = s.Copy(), Out = one && app.Launch != Dock.SettingsApp, Part = new((r.L - s.X) / (float)s.PW, (r.T - s.Y) / (float)s.PH, (r.R - s.X) / (float)s.PW, (r.B - s.Y) / (float)s.PH) }, r); }
         foreach (var m in all) m.Arrange(); if (App.Shots) { ready = true; return; } Desk.Search(); long t = Environment.TickCount64; App.Every("mission", 4, () => { if (!Desk.Extra.All(Desk.Has) && Environment.TickCount64 - t < 300) return; App.Stop("mission"); Go(); }); // each window has to be copied once first
     }
     static IntPtr peek; static readonly N.WndProc plain = N.DefWindowProcW;
     /// Browsers and apps built like them, such as Claude, leave a window blank while others cover it, except while Windows shows its previews. They know those by the name of their window, so one with that name, out of sight, makes them draw.
-    static void Peek(bool on)
+    public static void Peek(bool on)
     {
         if (App.Shots) return; if (peek == 0) { var c = new N.WNDCLASSEX { cb = Marshal.SizeOf<N.WNDCLASSEX>(), proc = plain, name = "TaskListThumbnailWnd" }; N.RegisterClassExW(ref c); peek = N.CreateWindowExW(0x8000080, c.name, "", 0x80000000, -32000, -32000, 1, 1, 0, 0, 0, 0); }
         N.ShowWindow(peek, on ? 8 : 0); // hidden, never destroyed: they have to be able to read its name when it goes away
@@ -42,12 +42,12 @@ sealed class Mission : Surface
     {
         if (!On) return; if (!ready) { End(); return; } foreach (var m in all)
         {
-            m.Dirty = true; m.cards.RemoveAll(c => !N.IsWindow(c.H)); foreach (var c in m.cards) if (N.IsIconic(c.H)) c.Out = true; else if (c.H != SettingsWindow.Open?.In) c.At = m.Units(N.Frame(c.H)); if (h != 0 && m.cards.Find(c => c.H == h) is { } top) { m.cards.Remove(top); m.cards.Add(top); }
+            m.Dirty = true; m.cards.RemoveAll(c => !N.IsWindow(c.H)); foreach (var c in m.cards) if (N.IsIconic(c.H)) c.Out = true; else if (c.H != SettingsWindow.Open?.In) c.At = m.Units(Stage.Card(c.H) ?? N.Frame(c.H)); if (h != 0 && m.cards.Find(c => c.H == h) is { } top) { m.cards.Remove(top); m.cards.Add(top); }
         }
         leaving = true; HotKeys.Put(9, false, 0, 27, null);
     }
     /// Gone at once.
-    public static void End() { if (!On) return; App.Stop("mission"); HotKeys.Put(9, false, 0, 27, null); foreach (var m in all.ToArray()) m.Destroy(); all.Clear(); ready = false; Desk.Extra = []; Peek(false); if (App.Shots) return; Lights.Follow(); Desk.Search(); App.After("tidy", 2000, GC.Collect); }
+    public static void End() { if (!On) return; App.Stop("mission"); HotKeys.Put(9, false, 0, 27, null); foreach (var m in all.ToArray()) m.Destroy(); all.Clear(); ready = false; Desk.Extra = []; Peek(Stage.On); if (App.Shots) return; App.After("stage", 60, Stage.Sync); Lights.Follow(); Desk.Search(); App.After("tidy", 2000, GC.Collect); }
     public override void Destroy() { base.Destroy(); desk.Dispose(); foreach (var c in cards) c.Pic?.Dispose(); foreach (var w in widgets) w.pic.Dispose(); }
     /// New pictures have come in.
     public static void Wake() { if (Shown) foreach (var m in all) m.Dirty = true; }
@@ -84,5 +84,5 @@ sealed class Mission : Surface
         }
         if (Up && !leaving) App.Post(() => { if (over == null) Leave(); else Pick(over.H); });
     }
-    void Pick(IntPtr h) { if (h == SettingsWindow.Open?.In) SettingsWindow.Toggle(mon); else N.SetForegroundWindow(h); Leave(h); }
+    void Pick(IntPtr h) { if (h == SettingsWindow.Open?.In) SettingsWindow.Toggle(mon); else { Stage.Swap(h); N.SetForegroundWindow(h); } Leave(h); }
 }

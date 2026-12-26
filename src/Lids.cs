@@ -56,6 +56,8 @@ static class Lids
         mons = N.Monitors(); var open = N.Handles(); foreach (var l in all.Values) { l.Open = open.Contains(l.Win); if (!N.IsWindow(l.Win)) { Drop(l); continue; } Place(l); if (Environment.TickCount64 > l.Wait) N.Still(l.Win, true); }
         foreach (var h in open) if (!all.ContainsKey(h) && !N.IsIconic(h) && N.Obeys(h)) { var l = all[h] = new Lid { Win = h, Full = N.IsZoomed(h) }; uint t = N.GetWindowThreadProcessId(h, out uint p); l.Hook = N.SetWinEventHook(0x8001, 0x800B, 0, moved, p, t, 0); Look(l); }
     }
+    /// A window was put somewhere else in the order, and its lid has to go with it. Twice, because the window may take a moment.
+    public static void Follow(IntPtr h) { void Now() => N.PostThreadMessageW(thread, 0x400, h, 0); Now(); Task.Delay(40).ContinueWith(_ => Now()); }
     /// Minimizes a window with the dock effect.
     public static void Down(IntPtr h) { Stage.Last(h); if (all.TryGetValue(h, out var l)) l.Wait = Environment.TickCount64 + 1000; N.Still(h, false); N.ShowWindowAsync(h, 6); }
     public static void Stop() { foreach (var l in all.Values) N.Still(l.Win, false); }

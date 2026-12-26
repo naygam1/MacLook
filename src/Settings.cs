@@ -5,7 +5,7 @@ namespace MacLook;
 /// The settings window. Everything in it changes the dock, the bars and the panels at once.
 sealed class SettingsWindow : Surface
 {
-    public static SettingsWindow Open; const int Pad = 44, Wd = 790, Hg = 640, Side = 212, CW = 512; const float X0 = Pad + Side + 30, Top = Pad + 56; static readonly (string name, string icon)[] pages = [("Appearance", "paintbrush_fill"), ("Dock", "rectangle_dock"), ("Menu Bar", "macwindow"), ("Icons", "app_fill"), ("Widgets", "square_grid_2x2_fill"), ("Mission Control", "rectangle_3_offgrid"), ("Control Center", "slider_horizontal_3"), ("General", "gear_alt_fill")];
+    public static SettingsWindow Open; const int Pad = 44, Wd = 790, Hg = 640, Side = 212, CW = 512; const float X0 = Pad + Side + 30, Top = Pad + 56; static readonly (string name, string icon)[] pages = [("Appearance", "paintbrush_fill"), ("Dock", "rectangle_dock"), ("Menu Bar", "macwindow"), ("Icons", "app_fill"), ("Widgets", "square_grid_2x2_fill"), ("Mission Control", "rectangle_3_offgrid"), ("Stage Manager", "sidebar_left"), ("Control Center", "slider_horizontal_3"), ("General", "gear_alt_fill")];
     static readonly uint[] tints = [0x007AFF, 0x5E5CE6, 0xAF52DE, 0xFF2D55, 0xFF3B30, 0xFF9500, 0xFFCC00, 0x34C759, 0x30B0C7, 0x8E8E93];
     int page, shown = -1; readonly Mon mon; float scroll, tall, cy; bool closing, hiding, reset; string edit = "", app = "Finder"; POINT grab; bool moving; (float x, float y, float w, float h) view; Art face;
 
@@ -98,7 +98,7 @@ sealed class SettingsWindow : Surface
     void Chosen(float x, float y, float w, float h, float r, bool on, string s) { if (on) G.Ring(x - 4, y - 4, w + 8, h + 8, r + 4, Look.Accent, 2.4f); G.Text(s, x + w / 2, y + h + 17, 12, on ? Look.Ink : Look.Soft, on ? 600 : 400, 0); }
 
     // ---- pages ----
-    void Page() { switch (page) { case 0: Appearance(); break; case 1: DockPage(); break; case 2: BarPage(); break; case 3: Icons(); break; case 4: WidgetPage(); break; case 5: MissionPage(); break; case 6: CenterPage(); break; default: General(); break; } }
+    void Page() { switch (page) { case 0: Appearance(); break; case 1: DockPage(); break; case 2: BarPage(); break; case 3: Icons(); break; case 4: WidgetPage(); break; case 5: MissionPage(); break; case 6: StagePage(); break; case 7: CenterPage(); break; default: General(); break; } }
 
     void Appearance()
     {
@@ -167,13 +167,18 @@ sealed class SettingsWindow : Surface
         Card(new Row(50, y => { Say(y, "Mission Control", "Shows all open windows side by side"); if (Push("try", X0 + CW - 96, y + 25, 82, "Try It", true)) App.Post(() => Mission.Toggle()); })); Head("Shortcuts"); Card(Key(1, "Mission Control", o.KeyMission, v => o.KeyMission = v, "Ctrl and ↑"), Key(2, "All windows of the app in front", o.KeyApp, v => o.KeyApp = v, "Ctrl and ↓"), Key(3, "Search", o.KeySearch, v => o.KeySearch = v, "Alt and the space bar"));
         Head("Hot corners"); var names = Corners.Acts.Select(a => a.name).ToArray(); string[] where = ["Top left", "Top right", "Bottom left", "Bottom right"]; Card(where.Select((n, i) => Drop(n, names, o.Corners[i], v => { o.Corners[i] = v; Corners.Update(); })).ToArray()); G.Text("Move the mouse into a corner of the screen and it happens.", X0 + 6, cy, 11.5f, Look.Soft); cy += 24;
     }
+    void StagePage()
+    {
+        var o = Set.I; Card(On("Stage Manager", o.Stage, v => App.Post(() => Stage.Switch(v)), "One app in the middle, the others wait at the side")); Head("Waiting apps"); Card(On("Always show them", !o.StageHide, v => o.StageHide = !v, "Off: they come out when the mouse stays at the edge", true));
+        foreach (var s in new[] { "Click a waiting app to switch to it.", "Drag it into the middle to use it together with the app you have open.", "Drag a window onto the waiting apps to put it away.", "Click the desktop to move everything aside." }) { G.Text(s, X0 + 6, cy, 11.5f, Look.Soft); cy += 18; } cy += 6;
+    }
     void CenterPage()
     {
-        var o = Set.I; Card(On("Focus", o.Focus, v => o.Focus = v, "Silences notifications"), On("Dark Mode", o.DarkMode, v => o.DarkMode = v), On("Microphone", o.Mic, v => o.Mic = v, "Mutes it for every app"), On("Screenshot", o.Screenshot, v => o.Screenshot = v, "Saved in Pictures, Screenshots"), On("Screen recording", o.Recording, v => o.Recording = v, "With sound. Saved in Videos, Screen Recordings"), On("Now Playing", o.Media, v => o.Media = v), On("Sound", o.Sound, v => o.Sound = v), On("Choose between speakers", o.Speakers, v => o.Speakers = v));
+        var o = Set.I; Card(On("Focus", o.Focus, v => o.Focus = v, "Silences notifications"), On("Dark Mode", o.DarkMode, v => o.DarkMode = v), On("Stage Manager", o.StageTile, v => o.StageTile = v), On("Microphone", o.Mic, v => o.Mic = v, "Mutes it for every app"), On("Screenshot", o.Screenshot, v => o.Screenshot = v, "Saved in Pictures, Screenshots"), On("Screen recording", o.Recording, v => o.Recording = v, "With sound. Saved in Videos, Screen Recordings"), On("Now Playing", o.Media, v => o.Media = v), On("Sound", o.Sound, v => o.Sound = v), On("Choose between speakers", o.Speakers, v => o.Speakers = v));
     }
     void General()
     {
         var o = Set.I; var l = new List<Row> { new(40, y => { Say(y, "Start with Windows"); bool v = App.Startup; if (Switch("start", X0 + CW - 52, y + 20, v)) { App.Startup = !v; Dirty = true; } }) }; if (N.Monitors().Count > 1) l.Add(On("Menu bar on every screen", o.SecondBar, v => { o.SecondBar = v; App.Post(Shell.Build); })); Card(l.ToArray());
-        Card(new Row(50, y => { Say(y, "Reset all settings", "Your dock icons stay where they are"); if (Push("reset", X0 + CW - 112, y + 25, 98, reset ? "Really reset" : "Reset…", reset)) { if (!reset) reset = true; else { reset = false; Set.I = new Set(); Set.Changed(); App.Post(Shell.Build); App.Post(Board.Build); } } }), new Row(50, y => { Say(y, "Turn off Mac Look", "Brings the Windows taskbar back. Start it again from the Start menu."); if (Push("off", X0 + CW - 96, y + 25, 82, "Turn Off")) App.TurnOff(); }));
+        Card(new Row(50, y => { Say(y, "Reset all settings", "Your dock icons stay where they are"); if (Push("reset", X0 + CW - 112, y + 25, 98, reset ? "Really reset" : "Reset…", reset)) { if (!reset) reset = true; else { reset = false; Stage.Switch(false); Set.I = new Set(); Set.Changed(); App.Post(Shell.Build); App.Post(Board.Build); } } }), new Row(50, y => { Say(y, "Turn off Mac Look", "Brings the Windows taskbar back. Start it again from the Start menu."); if (Push("off", X0 + CW - 96, y + 25, 82, "Turn Off")) App.TurnOff(); }));
     }
 }
