@@ -116,11 +116,11 @@ static class Face
     // ---- music ----
     static void Music(Surface s, Placed p, Pen k, float x, float y, bool live)
     {
-        bool any = live ? Player.Any : true, on = live && Player.On; string title = live ? any ? Player.Title : "Not Playing" : "Song Title", by = live ? Player.By : "Artist"; var pic = live ? Player.Cover : null; float a = p.Size == 0 ? 74 : 132, ax = x + 16, ay = y + 16;
-        if (pic?.Pic != null) G.Icon(pic, ax, ay, a, p.Size == 0 ? .16f : .11f, new(0), 0, 1); else if (any) { G.Fall(ax, ay, a, a, a * .14f, Look.C(0xFF5E7E), Look.C(0xB03BE8)); G.Sym("music_note_2", ax + a / 2, ay + a / 2, a * .5f, Look.Gray(1)); } else { G.Box(ax, ay, a, a, a * .14f, k.Fill()); G.Sym("music_note", ax + a / 2, ay + a / 2, a * .42f, k.Soft); }
-        void Key(string id, string icon, float cx, float cy, float size, float r, Action act, bool plate, bool can) { can = can || !live; bool over = live && can && s.Over(cx - r, cy - r, 2 * r, 2 * r); if (live && s.Click(id, cx - r, cy - r, 2 * r, 2 * r) && can) act(); if (plate || over) G.Dot(cx, cy, r, k.Fill(over ? 1.6f : 1)); G.Sym(icon, cx, cy, size, can ? k.Ink : k.Soft.At(.35f)); } string play = on ? "pause_fill" : "play_fill";
-        if (p.Size == 0) { if (any) Key("play", play, x + 130, y + 34, 16, 18, Player.Toggle, true, Player.Can); G.Text(title, x + 16, y + 112, 13.5f, any ? k.Ink : k.Soft, 600, -1, 134); G.Text(by, x + 16, y + 131, 12.5f, k.Soft, 500, -1, 134); return; }
-        float mx = x + 166, mw = 344 - 166 - 16; G.Text(title, mx, y + 40, 15, any ? k.Ink : k.Soft, 600, -1, mw); G.Text(by, mx, y + 61, 13, k.Soft, 500, -1, mw); float c = mx + mw / 2 - 2, by0 = y + 116; Key("back", live && Player.Left == 2 ? "gobackward_10" : "backward_fill", c - 52, by0, 20, 21, Player.Previous, false, Player.Left > 0); Key("play", play, c, by0, 27, 24, Player.Toggle, false, Player.Can); Key("next", live && Player.Right == 2 ? "goforward_10" : "forward_fill", c + 52, by0, 20, 21, Player.Next, false, Player.Right > 0);
+        bool any = live ? Player.Any : true, on = live && Player.On; string title = live ? any ? Player.Title : "Not Playing" : "Song Title", by = live ? Player.By : "Artist"; float a = p.Size == 0 ? 74 : 132, ax = x + 16, ay = y + 16;
+        void Bare() { if (any) { G.Fall(ax, ay, a, a, a * .14f, Look.C(0xFF5E7E), Look.C(0xB03BE8)); G.Sym("music_note_2", ax + a / 2, ay + a / 2, a * .5f, Look.Gray(1)); } else { G.Box(ax, ay, a, a, a * .14f, k.Fill()); G.Sym("music_note", ax + a / 2, ay + a / 2, a * .42f, k.Soft); } } if (live) s.Cover(ax, ay, a, p.Size == 0 ? .16f : .11f, true, Bare); else Bare();
+        void Key(string id, string icon, float cx, float cy, float size, float r, Action act, bool plate, bool can) { can = can || !live; bool over = live && can && s.Over(cx - r, cy - r, 2 * r, 2 * r); if (live && s.Click(id, cx - r, cy - r, 2 * r, 2 * r) && can) act(); if (plate || over) G.Dot(cx, cy, r, k.Fill(over ? 1.6f : 1)); s.Sym(id + "s", icon, cx, cy, size, can ? k.Ink : k.Soft.At(.35f)); } string play = on ? "pause_fill" : "play_fill";
+        if (p.Size == 0) { if (any) Key("play", play, x + 130, y + 34, 16, 18, Player.Toggle, true, Player.Can); s.Text("title", title, x + 16, y + 112, 13.5f, any ? k.Ink : k.Soft, 600, -1, 134); s.Text("by", by, x + 16, y + 131, 12.5f, k.Soft, 500, -1, 134); return; }
+        float mx = x + 166, mw = 344 - 166 - 16; s.Text("title", title, mx, y + 40, 15, any ? k.Ink : k.Soft, 600, -1, mw); s.Text("by", by, mx, y + 61, 13, k.Soft, 500, -1, mw); float c = mx + mw / 2 - 2, by0 = y + 116; Key("back", live && Player.Left == 2 ? "gobackward_10" : "backward_fill", c - 52, by0, 20, 21, Player.Previous, false, Player.Left > 0); Key("play", play, c, by0, 27, 24, Player.Toggle, false, Player.Can); Key("next", live && Player.Right == 2 ? "goforward_10" : "forward_fill", c + 52, by0, 20, 21, Player.Next, false, Player.Right > 0);
     }
 
     // ---- reminders ----
@@ -154,10 +154,17 @@ static class Face
     }
 
     // ---- notes ----
+    /// A text that needs more lines than there are ends with three dots.
+    public static string Cut(string t, float size, float w, int rows)
+    {
+        t = t.TrimEnd(); bool Fits(string s) { using var l = G.Page(s, size, w); return l.Metrics.LineCount <= rows; } if (Fits(t)) return t;
+        int a = 0, b = t.Length; while (b - a > 1) { int m = (a + b) / 2; if (Fits(t[..m].TrimEnd() + "…")) a = m; else b = m; }
+        if (a > 0 && char.IsHighSurrogate(t[a - 1])) a--; return t[..a].TrimEnd() + "…";
+    }
     static void Note(Surface s, Placed p, Pen k, float x, float y, float w, float h, bool live)
     {
         string t = live ? p.Arg : "Weekend\nFilm the sunset at the beach\nTry the new ramen place\nCall grandma"; var gold = Gold(k.Dark); G.Sym("square_pencil", x + 24, y + 25, 15, gold); G.Text("Notes", x + 37, y + 25.5f, 13, gold, 700);
-        if (t.Trim() == "") G.Text("Click to write", x + 17, y + 54, 13, k.Soft, 500); else { float size = h > 200 ? 14.5f : 13, room = MathF.Floor((h - 54) / size / G.Spread) * size * G.Spread; using var l = G.Page(t, size, w - 34); bool more = l.Metrics.Height > room + 1; if (more) G.Clip(new(x, y + 44, w, room)); G.Page(l, x + 17, y + 44, k.Ink); if (more) { G.Clip(null); G.Text("…", x + w - 17, y + h - 16, 16, k.Soft, 700, 1); } } if (live && !Board.Editing && s.Click("note", x, y, w, h)) Board.Open(p);
+        if (t.Trim() == "") G.Text("Click to write", x + 17, y + 54, 13, k.Soft, 500); else { float size = h > 200 ? 14.5f : 13; using var l = G.Page(Cut(t, size, w - 34, (int)((h - 54) / size / G.Spread)), size, w - 34); G.Page(l, x + 17, y + 44, k.Ink); } if (live && !Board.Editing && s.Click("note", x, y, w, h)) Board.Open(p);
     }
 
     // ---- timer ----
@@ -166,7 +173,7 @@ static class Face
         var e = live ? Egg.Of(p) : new Egg.State(300, 0, 192_000); long left = e.Now; float cx = x + 82, cy = y + 61, r = 45, part = Math.Clamp(left / (e.Length * 1000f), 0, 1); if (live) { part = s.Ease("part", part, .22f); if (e.Runs) App.After("face" + s.In, (int)(left % 1000) + 10, () => s.Dirty = true); } G.Circle(cx, cy, r, orange.At(.24f), 7); if (part > .002f) G.Arc(cx, cy, r, 1 - part, 1, orange, 7);
         if (e.Done) { if (live && Bell.Rings) { G.Dot(cx, cy, r - 3.5f, orange.At(.30f + .22f * MathF.Sin(Environment.TickCount64 % 100_000 / 150f))); s.Busy = true; } G.Text("Done", cx, cy, 20, k.Ink, 700, 0); G.Text("Click to reset", cx, y + 136, 12.5f, k.Soft, 600, 0); if (live && s.Click("done", x, y, 164, 164)) App.Post(Egg.Hush); return; }
         int n = (int)((left + 999) / 1000); Digits(n >= 3600 ? $"{n / 3600}:{n / 60 % 60:00}:{n % 60:00}" : $"{n / 60}:{n % 60:00}", cx, cy, n >= 3600 ? 18 : 24, k.Ink, 600);
-        void Key(string id, string icon, float dx, float size, float kr, bool main, Action act) { float bx = cx + dx, by = y + 137; bool over = live && s.Over(bx - kr, by - kr, 2 * kr, 2 * kr); G.Dot(bx, by, kr, main ? orange.At(over ? .85f : 1) : k.Fill(over ? 1.8f : 1.1f)); G.Sym(icon, bx, by, size, main ? Look.Gray(1) : k.Ink); if (live && s.Click(id, bx - kr, by - kr, 2 * kr, 2 * kr)) act(); }
+        void Key(string id, string icon, float dx, float size, float kr, bool main, Action act) { float bx = cx + dx, by = y + 137; bool over = live && s.Over(bx - kr, by - kr, 2 * kr, 2 * kr); G.Dot(bx, by, kr, main ? orange.At(over ? .85f : 1) : k.Fill(over ? 1.8f : 1.1f)); s.Sym(id + "s", icon, bx, by, size, main ? Look.Gray(1) : k.Ink); if (live && s.Click(id, bx - kr, by - kr, 2 * kr, 2 * kr)) act(); }
         Key("less", e.Fresh ? "minus" : "arrow_counterclockwise", -46, 14, 14, false, () => { if (e.Fresh) Egg.More(p, -1); else Egg.Set(p, e.Length); }); Key("go", e.Runs ? "pause_fill" : "play_fill", 0, 17, 17, true, () => Egg.Go(p)); Key("more", "plus", 46, 14, 14, false, () => Egg.More(p, 1));
     }
 

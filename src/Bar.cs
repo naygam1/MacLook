@@ -64,7 +64,7 @@ sealed class Bar : Surface
         if (o.Lang && layouts > 1 && lang != "") { if (Part("lang", 34, false, out m)) App.Post(() => { N.Keys(0x5B, 0x20); langAt = 0; }); float w = 24; G.Ring(m - w / 2, y - 8, w, 16, 4.5f, pen, 1.2f); G.Text(lang, m, y - .3f, 10, pen, 700, 0); }
         if (Film.On) { float w = G.Wide("0:00:00"[..Film.Time.Length], 12, 600) + 32; if (Part("film", w + 8, false, out m)) App.Post(Film.Stop); G.Box(m - w / 2, y - 10, w, 20, 10, Look.C(0xFF3B30)); G.Box(m - w / 2 + 9, y - 4, 8, 8, 2, Look.Gray(1)); G.Text(Film.Time, m - w / 2 + 23, y - .3f, 12, Look.Gray(1), 600); }
         var icons = Tray.Shown.ToList(); float open = Ease("all", all || o.AllTray ? 1 : 0, .42f, .88f);
-        if (icons.Count > 0 && !o.AllTray) { if (Part("more", 28, false, out m)) { all = !all; if (all) Tray.Look(); foreach (var b in Shell.Bars) b.Dirty = true; } G.Sym(all ? "chevron_right_2" : "chevron_left_2", m, y, 13, pen); }
+        if (icons.Count > 0 && !o.AllTray) { if (Part("more", 28, false, out m)) { all = !all; if (all) Tray.Look(); foreach (var b in Shell.Bars) b.Dirty = true; } Sym("all", all ? "chevron_right_2" : "chevron_left_2", m, y, 13, pen); }
         if (open > .01f) for (int i = icons.Count - 1; i >= 0; i--)
             {
                 var t = icons[i]; float k = Math.Clamp(open * (1 + .5f * i / icons.Count) - .5f * i / icons.Count, 0, 1.1f), w = 27 * k; r -= w; m = r + w / 2; if (k < .4f) { t.X = -9999; continue; } float a = Math.Clamp(k * 1.6f - .6f, 0, 1); bool hot = Over(r, 0, w, h) && open > .95f;

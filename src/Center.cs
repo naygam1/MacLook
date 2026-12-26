@@ -5,14 +5,15 @@ namespace MacLook;
 /// The control center: only things that really work on this PC.
 sealed class Center : Pop
 {
-    const int Pad = 40, Wd = 312, Gap = 10; readonly Mon mon; float vol; bool dark, mic, micOff, list; bool? quiet; string speaker = ""; List<(string id, string name, bool on)> outs = new(); long held;
-    public Center(Mon m) : base("center", m, m.Wd - Wd - 10 - Pad, Set.I.BarSize + 6 - Pad, Wd + 2 * Pad, Math.Min(780, m.Hg - 160) + 2 * Pad) { mon = m; if (Set.I.Display && !App.Shots) Lamp.Find(); Read(); App.Every("center", 500, Read); }
+    const int Pad = 40, Wd = 312, Gap = 10; readonly Mon mon; float vol; bool dark, mic, micOff, list; bool? quiet; string speaker = ""; List<(string id, string name, bool on)> outs = new(); long held; int acts; bool asking;
+    public Center(Mon m) : base("center", m, m.Wd - Wd - 10 - Pad, Set.I.BarSize + 6 - Pad, Wd + 2 * Pad, Math.Min(780, m.Hg - 160) + 2 * Pad) { mon = m; if (Set.I.Display && !App.Shots) Lamp.Find(); Take(Ask()); App.Every("center", 500, Again); }
     public override void Destroy() { App.Stop("center"); base.Destroy(); }
     protected override float OpenTime => .42f; protected override float OpenDamp => .80f;
-    void Read()
-    {
-        var o = Set.I; if (Environment.TickCount64 - held > 600) vol = Hw.Volume; quiet = o.Focus ? Hw.Quiet : null; dark = Hw.Dark; mic = o.Mic && Hw.HasMic; micOff = mic && Hw.MicOff; if (o.Speakers) outs = Hw.Speakers(); speaker = App.Shots ? "Speakers" : outs.FirstOrDefault(s => s.on).name ?? Hw.Speaker; if (o.Media && !App.Shots) Player.Look(); Dirty = true;
-    }
+    record struct Now(float Vol, bool? Quiet, bool Dark, bool Mic, bool MicOff, List<(string id, string name, bool on)> Outs, string Speaker);
+    static Now Ask() { var o = Set.I; bool mic = o.Mic && Hw.HasMic; var outs = o.Speakers ? Hw.Speakers() : new(); return new(Hw.Volume, o.Focus ? Hw.Quiet : null, Hw.Dark, mic, mic && Hw.MicOff, outs, App.Shots ? "Speakers" : outs.FirstOrDefault(s => s.on).name ?? Hw.Speaker); }
+    void Take(Now s) { if (Environment.TickCount64 - held > 600) vol = s.Vol; (quiet, dark, mic, micOff, outs, speaker) = (s.Quiet, s.Dark, s.Mic, s.MicOff, s.Outs, s.Speaker); if (Set.I.Media && !App.Shots) Player.Look(); Dirty = true; }
+    /// Asks away from the thread that draws, since the answers take longer than one picture may. An answer from before a click is not used.
+    async void Again() { if (asking) return; asking = true; int before = acts; try { var s = await Task.Run(Ask); if (acts == before) Take(s); } finally { asking = false; } }
 
     /// Opens with a little spring, one tile after the other.
     float From(int i, float x, float y) { float late = i * .05f, s = App.Shots ? 1 : Math.Clamp((Seen - late) / (1 - late), 0, 1.08f); G.Alpha = Math.Clamp(s * 1.4f, 0, 1); G.Zoom(.82f + .18f * s, x, y); return s; }
@@ -26,26 +27,26 @@ sealed class Center : Pop
         float half = (Wd - Gap) / 2f; int rows = o.Media ? Math.Max(1, small.Count) : (small.Count + 1) / 2; float th = o.Media ? (small.Count == 0 ? 0 : (Math.Max(150, rows * 46 + (rows - 1) * Gap) - (rows - 1) * Gap) / rows) : 50, tall = o.Media ? 150 + (rows > 2 ? rows * 46 + (rows - 1) * Gap - 150 : 0) : rows * (50 + Gap) - Gap;
         for (int i = 0; i < small.Count; i++)
         {
-            var t = small[i]; bool wide = !o.Media && small.Count % 2 == 1 && i == small.Count - 1; float tx = o.Media ? x : x + i % 2 * (half + Gap), ty = y + (o.Media ? i : i / 2) * (th + Gap), w = wide ? Wd : half; From(n++, right, Pad); if (Tile("s" + i, tx, ty, w, th, t.icon, t.name, t.say, t.on, t.c)) { t.act(); Dirty = true; }
+            var t = small[i]; bool wide = !o.Media && small.Count % 2 == 1 && i == small.Count - 1; float tx = o.Media ? x : x + i % 2 * (half + Gap), ty = y + (o.Media ? i : i / 2) * (th + Gap), w = wide ? Wd : half; From(n++, right, Pad); if (Tile("s" + i, tx, ty, w, th, t.icon, t.name, t.say, t.on, t.c)) { t.act(); acts++; Dirty = true; }
         }
         if (o.Media) { From(n++, right, Pad); Media(small.Count == 0 ? x : x + half + Gap, y, small.Count == 0 ? Wd : half, tall); }
         if (tall > 0) y += tall + Gap; small.Clear(); if (o.Screenshot) small.Add(("camera_viewfinder", "Screenshot", "", false, Look.Accent, Shot.Start)); if (o.Recording) small.Add((Film.On ? "stop_fill" : "smallcircle_fill_circle", Film.On ? "Stop" : "Record", Film.On ? Film.Time : "", Film.On, Look.C(0xFF3B30), () => Film.Toggle(mon)));
-        int round = quiet == null ? 0 : small.Count; if (quiet is { } q) small.Add(("moon_fill", "Focus", q ? "On" : "Off", q, Look.C(0x5E5CE6), () => { quiet = !q; Hw.Quiet = !q; })); float bx = x; for (int i = 0; i < small.Count; i++) { var t = small[i]; float w = i < round ? 50 : (Pad + Wd - bx - (small.Count - 1 - i) * Gap) / (small.Count - i); From(n++, right, Pad); if (Tile("r" + i, bx, y, w, 50, t.icon, t.name, t.say, t.on, t.c)) { t.act(); Dirty = true; } bx += w + Gap; }
+        int round = quiet == null ? 0 : small.Count; if (quiet is { } q) small.Add(("moon_fill", "Focus", q ? "On" : "Off", q, Look.C(0x5E5CE6), () => { quiet = !q; Hw.Quiet = !q; })); float bx = x; for (int i = 0; i < small.Count; i++) { var t = small[i]; float w = i < round ? 50 : (Pad + Wd - bx - (small.Count - 1 - i) * Gap) / (small.Count - i); From(n++, right, Pad); if (Tile("r" + i, bx, y, w, 50, t.icon, t.name, t.say, t.on, t.c)) { t.act(); acts++; Dirty = true; } bx += w + Gap; }
         if (small.Count > 0) y += 50 + Gap; if (o.Display) foreach (var l in Lamp.All.OrderBy(l => l.H != mon.H).ThenBy(l => l.R.L).ToList()) { From(n++, right, Pad); y += Light(l, x, y) + Gap; } if (o.Sound) { From(n++, right, Pad); y += Sound(x, y) + Gap; } From(n++, right, Pad); if (Pill("edit", "Edit Controls", Pad + Wd / 2f, y)) { Close(); App.Post(() => SettingsWindow.Toggle(mon, 7, true)); } y += 30 + Gap;
         Zone(Pad, Pad, Pad + Wd, (int)Math.Max(Pad + 10, y - Gap)); G.Zoom(1, 0, 0);
     }
     bool Tile(string id, float x, float y, float w, float h, string icon, string name, string say, bool on, Color4 c)
     {
         bool hit = Click(id, x, y, w, h); float p = Ease(id + "p", Active == id, .14f), l = Ease(id + "l", on, .2f), g = -p * 1.5f; G.Glass(x - g, y - g, w + 2 * g, h + 2 * g, Math.Min(h / 2, 25), Look.Panel); bool bare = w < 60; float r = bare ? 25 : 15, cx = x + (bare ? w / 2 : 24), cy = y + h / 2; if (!bare) G.Dot(cx, cy, r, Look.Fill(1.5f)); if (l > .01f) G.Dot(cx, cy, r * (.7f + .3f * l), c.At(l));
-        G.Sym(icon, cx, cy, bare ? 21 : 16, on ? Look.Gray(c.R > .8f && c.G > .8f ? 0 : 1) : Look.Ink); if (bare) return hit; G.Text(name, x + 47, y + h / 2 - (say == "" ? 0 : 7.5f), 13, Look.Ink, 600, -1, w - 54); G.Text(say, x + 47, y + h / 2 + 8, 11.5f, Look.Soft, 400, -1, w - 54); return hit;
+        Sym(id + "s", icon, cx, cy, bare ? 21 : 16, Color4.Lerp(Look.Ink, Look.Gray(c.R > .8f && c.G > .8f ? 0 : 1), Math.Clamp(l, 0, 1))); if (bare) return hit; G.Text(name, x + 47, y + h / 2 - (say == "" ? 0 : 7.5f), 13, Look.Ink, 600, -1, w - 54); if (say.Contains(':')) G.Text(say, x + 47, y + h / 2 + 8, 11.5f, Look.Soft, 400, -1, w - 54); else Text(id + "t", say, x + 47, y + h / 2 + 8, 11.5f, Look.Soft, 400, -1, w - 54); return hit;
     }
     void Media(float x, float y, float w, float h)
     {
-        G.Glass(x, y, w, h, 25, Look.Panel); var m = Player.Cover; float s = 50; if (m?.Pic != null) G.Icon(m, x + 14, y + 14, s, .18f, new(0), 0, 1, false); else { G.Box(x + 14, y + 14, s, s, 10, Look.Fill(1.3f)); G.Sym("music_note", x + 14 + s / 2, y + 14 + s / 2, 22, Look.Soft); }
-        if (Player.Any) { G.Text(Player.Title, x + 14, y + 80, 13, Look.Ink, 600, -1, w - 26); G.Text(Player.By, x + 14, y + 96, 11.5f, Look.Soft, 400, -1, w - 26); } else G.Text("Not Playing", x + 14, y + 86, 13, Look.Soft, 500);
+        G.Glass(x, y, w, h, 25, Look.Panel); float s = 50; Cover(x + 14, y + 14, s, .18f, false, () => { G.Box(x + 14, y + 14, s, s, 10, Look.Fill(1.3f)); G.Sym("music_note", x + 14 + s / 2, y + 14 + s / 2, 22, Look.Soft); });
+        if (Player.Any) { Text("title", Player.Title, x + 14, y + 80, 13, Look.Ink, 600, -1, w - 26); Text("by", Player.By, x + 14, y + 96, 11.5f, Look.Soft, 400, -1, w - 26); } else G.Text("Not Playing", x + 14, y + 86, 13, Look.Soft, 500);
         float by = y + h - 24, c = x + w / 2; Key("back", Player.Left == 2 ? "gobackward_10" : "backward_fill", c - 40, by, 17, Player.Previous, Player.Left > 0); Key("play", Player.On ? "pause_fill" : "play_fill", c, by, 22, Player.Toggle, Player.Can); Key("next", Player.Right == 2 ? "goforward_10" : "forward_fill", c + 40, by, 17, Player.Next, Player.Right > 0);
     }
-    void Key(string id, string icon, float x, float y, float size, Action act, bool on) { if (Click(id, x - 18, y - 18, 36, 36) && on) act(); float p = Ease(id, Active == id && on, .12f); if (p > .01f) G.Dot(x, y, 18, Look.Fill(1.3f * p)); G.Sym(icon, x, y, size * (1 - .1f * p), Look.Ink.At(on ? Look.Ink.A : .3f)); }
+    void Key(string id, string icon, float x, float y, float size, Action act, bool on) { if (Click(id, x - 18, y - 18, 36, 36) && on) act(); float p = Ease(id, Active == id && on, .12f); if (p > .01f) G.Dot(x, y, 18, Look.Fill(1.3f * p)); Sym(id + "s", icon, x, y, size, Look.Ink.At(on ? Look.Ink.A : .3f), 1 - .14f * p); }
 
     /// The brightness of one monitor, and which one it is if there are more.
     float Light(Lamp l, float x, float y)
@@ -57,13 +58,13 @@ sealed class Center : Pop
     float Sound(float x, float y)
     {
         bool pick = Set.I.Speakers && outs.Count > 1; float open = pick ? Ease("list", list ? 1 : 0, .34f, .9f) : 0, h = 66 + open * (outs.Count * 34 + 12); G.Glass(x, y, Wd, h, 25, Look.Panel); G.Text("Sound", x + 17, y + 19, 12.5f, Look.Ink, 600); if (speaker != "" && pick) G.Text(speaker, x + 62, y + 19, 12, Look.Soft, 400, -1, Wd - 80);
-        float e = pick ? 46 : 17; if (Click("mute", x + 10, y + 32, 28, 28)) { Hw.Volume = vol = vol > 0 ? 0 : .3f; held = Environment.TickCount64; } G.Sym(vol <= 0 ? "speaker_slash_fill" : vol < .34f ? "speaker_1_fill" : vol < .67f ? "speaker_2_fill" : "speaker_3_fill", x + 25, y + 45, 16, Look.Ink);
+        float e = pick ? 46 : 17; if (Click("mute", x + 10, y + 32, 28, 28)) { Hw.Volume = vol = vol > 0 ? 0 : .3f; held = Environment.TickCount64; } Sym("speaker", vol <= 0 ? "speaker_slash_fill" : vol < .34f ? "speaker_1_fill" : vol < .67f ? "speaker_2_fill" : "speaker_3_fill", x + 25, y + 45, 16, Look.Ink);
         if (Slider("vol", x + 44, y + 45, Wd - 44 - e - 4, ref vol, Look.Dark ? Look.Gray(.96f) : null)) { Hw.Volume = vol; held = Environment.TickCount64; }
         if (pick) { bool hit = Click("outs", x + Wd - 40, y + 32, 28, 28); G.Dot(x + Wd - 26, y + 45, 13, list ? Look.Accent : Look.Fill(1.5f)); G.Sym("hifispeaker_fill", x + Wd - 26, y + 45, 14, list ? Look.Gray(1) : Look.Ink); if (hit) list = !list; }
         if (open < .02f) return h; G.Clip(new(x, y + 64, Wd, Math.Max(0, h - 68))); G.Box(x + 17, y + 66, Wd - 34, 1, 0, Look.Line);
         for (int i = 0; i < outs.Count; i++)
         {
-            var o = outs[i]; float ry = y + 73 + i * 34; if (Over(x + 8, ry, Wd - 16, 32)) G.Box(x + 8, ry, Wd - 16, 32, 10, Look.Fill(.7f)); if (list && Click("o" + i, x + 8, ry, Wd - 16, 32) && !o.on) { var id = o.id; Hw.UseSpeaker(id); Read(); }
+            var o = outs[i]; float ry = y + 73 + i * 34; if (Over(x + 8, ry, Wd - 16, 32)) G.Box(x + 8, ry, Wd - 16, 32, 10, Look.Fill(.7f)); if (list && Click("o" + i, x + 8, ry, Wd - 16, 32) && !o.on) { var id = o.id; Hw.UseSpeaker(id); acts++; Take(Ask()); }
             G.Dot(x + 27, ry + 16, 11, o.on ? Look.Accent : Look.Fill(1.5f)); G.Sym(o.name.Contains("eadphone") || o.name.Contains("eadset") ? "headphones" : "speaker_2_fill", x + 27, ry + 16, 12, o.on ? Look.Gray(1) : Look.Ink); G.Text(o.name, x + 47, ry + 16, 12.5f, Look.Ink, 400, -1, Wd - 64);
         }
         G.Clip(null); return h;
@@ -128,17 +129,24 @@ static class Notes
         try
         {
             from ??= Windows.UI.Notifications.Management.UserNotificationListener.Current; if (await from.RequestAccessAsync() != Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus.Allowed) return; var l = new List<Group>();
-            foreach (var n in (await from.GetNotificationsAsync(Windows.UI.Notifications.NotificationKinds.Toast)).OrderByDescending(n => n.CreationTime))
-                try
-                {
-                    var t = n.Notification.Visual.GetBinding(Windows.UI.Notifications.KnownNotificationBindings.ToastGeneric)?.GetTextElements().Select(e => e.Text.ReplaceLineEndings(" ")).ToList(); if (t == null || t.Count == 0) continue; string id = n.AppInfo.AppUserModelId, app = n.AppInfo.DisplayInfo.DisplayName; var g = l.FirstOrDefault(g => g.Id == id); if (g == null) l.Add(g = new Group { App = app, Id = id, Icon = Art.Get(128, Dock.OwnIcon(app), Path.Combine(AppContext.BaseDirectory, "icons", app + ".png"), @"shell:AppsFolder\" + id) });
-                    g.List.Add(new(n.Id, t[0], t.Count > 1 ? string.Join(" ", t.Skip(1)) : app, n.CreationTime));
-                }
-                catch (Exception) { } // an app that is gone: its name cannot be read any more
+            foreach (var (id, app, note) in await Task.Run(Found)) { var g = l.FirstOrDefault(g => g.Id == id); if (g == null) l.Add(g = new Group { App = app, Id = id, Icon = Art.Get(128, Dock.OwnIcon(app), Path.Combine(AppContext.BaseDirectory, "icons", app + ".png"), @"shell:AppsFolder\" + id) }); g.List.Add(note); }
             Groups = l; if (Pop.Cur != null) Pop.Cur.Dirty = true;
         }
         catch (Exception e) { App.Log("notifications: " + e.Message); }
         finally { busy = false; }
+    }
+    /// Windows asks every app for its name here, which takes too long for the thread that draws.
+    static async Task<List<(string id, string app, Note note)>> Found()
+    {
+        var l = new List<(string, string, Note)>();
+        foreach (var n in (await from.GetNotificationsAsync(Windows.UI.Notifications.NotificationKinds.Toast)).OrderByDescending(n => n.CreationTime))
+            try
+            {
+                var t = n.Notification.Visual.GetBinding(Windows.UI.Notifications.KnownNotificationBindings.ToastGeneric)?.GetTextElements().Select(e => e.Text.ReplaceLineEndings(" ")).ToList(); if (t == null || t.Count == 0) continue; string app = n.AppInfo.DisplayInfo.DisplayName;
+                l.Add((n.AppInfo.AppUserModelId, app, new(n.Id, t[0], t.Count > 1 ? string.Join(" ", t.Skip(1)) : app, n.CreationTime)));
+            }
+            catch (Exception) { } // an app that is gone: its name cannot be read any more
+        return l;
     }
     public static void Clear(Group g) { foreach (var n in g.List) try { from.RemoveNotification(n.Id); } catch (Exception e) { App.Log("notifications: " + e.Message); } Groups = Groups.Where(o => o != g).ToList(); }
 }

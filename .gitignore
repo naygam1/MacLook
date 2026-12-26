@@ -8,6 +8,7 @@ src/icons/
 pins.txt
 settings.json*
 widgets.json*
+screentime.json*
 log.txt
 taskbar-state.txt
 *.user

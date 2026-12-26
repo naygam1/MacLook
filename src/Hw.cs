@@ -81,7 +81,7 @@ static class Hw
 /// What is playing right now, from whichever app plays it.
 static class Player
 {
-    public static string Title = "", By = ""; public static bool On, Any, Can; public static Art Cover;
+    public static string Title = "", By = ""; public static bool On, Any, Can; public static Art Cover, Was; public static int Turn; static int tries; // Was = the cover before this one
     /// What the buttons beside "play" do: 1 = another piece, 2 = ten seconds back or on, as with a video, 0 = nothing; then they are grey.
     public static int Left, Right; static GlobalSystemMediaTransportControlsSessionManager all; static string shown = ""; static bool busy;
     public static async void Look()
@@ -90,9 +90,9 @@ static class Player
         try
         {
             all ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); var s = all.GetCurrentSession(); var i = s == null ? null : await s.TryGetMediaPropertiesAsync(); var p = s?.GetPlaybackInfo(); var c = p?.Controls; bool on = p?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing, any = c != null && !string.IsNullOrEmpty(i?.Title), can = any && (c.IsPlayPauseToggleEnabled || c.IsPlayEnabled || c.IsPauseEnabled); int jump = any && c.IsPlaybackPositionEnabled ? 2 : 0, left = any && c.IsPreviousEnabled ? 1 : jump, right = any && c.IsNextEnabled ? 1 : jump;
-            var key = i?.Title + "\n" + i?.Artist; if (key == shown && (on, any, can, left, right) == (On, Any, Can, Left, Right)) return; (On, Any, Can, Left, Right) = (on, any, can, left, right); Title = i?.Title ?? ""; By = i?.Artist ?? "";
-            if (key != shown) { shown = key; var old = Cover; Cover = null; if (i?.Thumbnail != null) { using var from = await i.Thumbnail.OpenReadAsync(); var mem = new MemoryStream(); await from.AsStreamForRead().CopyToAsync(mem); mem.Position = 0; Cover = Art.From(mem); Cover.Upload(); } old?.Free(); }
-            if (Pop.Cur != null) Pop.Cur.Dirty = true;
+            var key = i?.Title + "\n" + i?.Artist; if (key != shown) tries = 0; bool late = Cover == null && i?.Thumbnail != null && tries++ < 5; if (key == shown && !late && (on, any, can, left, right) == (On, Any, Can, Left, Right)) return; (On, Any, Can, Left, Right) = (on, any, can, left, right); Title = i?.Title ?? ""; By = i?.Artist ?? "";
+            if (key != shown || late) { shown = key; Art next = null; try { if (i?.Thumbnail != null) { using var from = await i.Thumbnail.OpenReadAsync(); var mem = new MemoryStream(); await from.AsStreamForRead().CopyToAsync(mem); mem.Position = 0; next = await Task.Run(() => Art.From(mem)); next.Upload(); } } catch (Exception e) { App.Log("cover: " + e.Message); } Was?.Free(); (Was, Cover) = (Cover, next); Turn++; }
+            Board.Touch("music"); if (Pop.Cur != null) Pop.Cur.Dirty = true;
         }
         catch (Exception e) { App.Log("player: " + e.Message); }
         finally { busy = false; }

@@ -271,7 +271,7 @@ static unsafe class G
     {
         if (string.IsNullOrEmpty(s) || c.A * Alpha < .004f) return; var (l, w, h) = Lay(s, size, weight, max); if (max > 0) w = Math.Min(w, max); Flat().DrawTextLayout(new Vector2(align < 0 ? x : align == 0 ? x - w / 2 : x - w, y - h / 2), l, Br(c), DrawTextOptions.EnableColorFont);
     }
-    public static void Sym(string name, float x, float y, float size, Color4 c) { var (l, w, h) = Lay(name, size, 400, 0, true); Flat().DrawTextLayout(new Vector2(x - w / 2, y - h / 2), l, Br(c), DrawTextOptions.None); }
+    public static void Sym(string name, float x, float y, float size, Color4 c, float grow = 1) { var (l, w, h) = Lay(name, size, 400, 0, true); var d = Flat(); if (grow != 1) d.Transform = Matrix3x2.CreateScale(grow, new Vector2(x, y)) * How; d.DrawTextLayout(new Vector2(x - w / 2, y - h / 2), l, Br(c), DrawTextOptions.None); if (grow != 1) d.Transform = How; }
 
     /// Saves what a window shows, on top of the desktop picture behind it (only for checking).
     public static void Shot(Surface s, string file, params Surface[] over)

@@ -64,7 +64,8 @@ sealed class AppsPanel : Pop
         if (!Typing) { kind = -1; files = []; hits = Catalog.All.Where(e => tab == 0 || e.Kind == tab - 1).ToList(); } else if (all) hits = [.. Catalog.Find(q.Trim()).Take(40), Web()]; else { Again(); Mix(); }
     }
     /// Looks through the files again; the answer comes a moment later.
-    public void Again() { if (Typing) Names.Ask(q, l => { if (!Typing) return; files = l; Mix(); Dirty = true; }); }
+    /// Pictures of the app never show what somebody has on their PC.
+    public void Again() { if (Typing && !App.Shots) Names.Ask(q, l => { if (!Typing) return; files = l; Mix(); Dirty = true; }); }
     Entry Web() => new() { Name = $"Search the web for “{q.Trim()}”", Sym = "globe", Say = "Web", Do = "Search", Group = 4, Act = () => N.Open("https://www.google.com/search?q=" + Uri.EscapeDataString(q.Trim())) };
     /// The kind with the best match first and a few of each; or everything of the kind that was chosen.
     void Mix()
