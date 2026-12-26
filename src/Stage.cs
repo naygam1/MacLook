@@ -73,12 +73,15 @@ sealed class Stage : Surface
         N.GetWindowRect(h, out var w); N.SetWindowPos(h, 0, w.L + by, w.T, 0, 0, 0x4015); put[h] = new() { L = r.L + by, T = r.T, R = r.R + by, B = r.B };
     }
     static RECT At(IntPtr h) { if (put.TryGetValue(h, out var r)) return r; r = N.Frame(h); return (N.IsIconic(h) || r.L <= -30000) && shots.TryGetValue(h, out var s) ? s.At : r; }
-    static Stage Home(IntPtr h) { var r = N.Frame(h); return all.MaxBy(s => N.Share(s.mon.R, r)); }
+    static Stage Home(IntPtr h) { var r = At(h); return all.MaxBy(s => N.Share(s.mon.R, r)); }
 
     /// Compares what is open with what is known, and puts everything in order. Called whenever a window comes, goes or gets the keyboard, and every two seconds.
+    static long fell;
     public static void Sync()
     {
-        if (!On || Shell.Gaming || Genie.Cards || Mission.On || Environment.TickCount64 < calm || grip != 0 && N.GetAsyncKeyState(1) < 0 || all.Any(s => s.held != null)) return; var open = N.Handles(out int under); if (N.Bare) return; if (!open.Contains(grip)) grip = 0; long t = Environment.TickCount64; var front = N.GetForegroundWindow(); if (!open.Contains(front)) front = N.GetAncestor(front, 3); if (front == skip) front = 0; else skip = 0; put.Clear(); var fly = new List<Genie.Trip>(); var gone = new List<Group>();
+        if (!On || Shell.Gaming || Genie.Cards || Mission.On || Environment.TickCount64 < calm || grip != 0 && N.GetAsyncKeyState(1) < 0 || all.Any(s => s.held != null)) return; var open = N.Handles(out int under); if (N.Bare) return; if (!open.Contains(grip)) grip = 0; long t = Environment.TickCount64;
+        bool down = all.SelectMany(s => s.Groups).SelectMany(g => g.Wins).Any(h => N.IsIconic(h) && !Sleeps(h)); if (down && fell == 0) fell = t; if (down && t - fell < 300) { App.After("stage", 310, Sync); return; } fell = 0; // "show desktop" minimizes the windows first and brings the desktop a moment later, and until then none may lose its place
+        var front = N.GetForegroundWindow(); if (!open.Contains(front)) front = N.GetAncestor(front, 3); if (front == skip) front = 0; else skip = 0; put.Clear(); var fly = new List<Genie.Trip>(); var gone = new List<Group>();
         foreach (var s in all) { s.Picture(); if (s.asleep.Count > 0 && open.Contains(front) && Home(front) == s && Fits(front, false)) s.Wake0(); foreach (var g in s.Groups) g.Wins.RemoveAll(h => !open.Contains(h) || !Sleeps(h) && !Fits(h, true)); s.line.RemoveAll(g => g.Wins.Count == 0); if (s.now?.Wins.Count == 0) s.now = null; }
         foreach (var h in shots.Keys.Where(h => !open.Contains(h)).ToList()) { shots[h].Pic?.Dispose(); shots.Remove(h); } foreach (var h in fresh.Keys.Where(h => !open.Contains(h) || N.IsIconic(h)).ToList()) fresh.Remove(h);
         foreach (var s in all) if (s.now != null) foreach (var h in s.now.Wins.ToList()) if (Home(h) is var to && to != s) { s.now.Wins.Remove(h); if (s.now.Wins.Count == 0) s.now = null; (to.now ??= new()).Wins.Insert(0, h); if (s.now == null) break; } // moved to another screen
