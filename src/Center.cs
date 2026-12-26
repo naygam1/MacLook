@@ -20,6 +20,7 @@ sealed class Center : Pop
     {
         var o = Set.I; float x = Pad, y = Pad; int n = 0; float right = Pad + Wd - 60; var small = new List<(string icon, string name, string say, bool on, Color4 c, Action act)>();
         if (o.DarkMode) small.Add(("circle_lefthalf_fill", "Dark Mode", dark ? "On" : "Off", dark, Look.Gray(Look.Dark ? .95f : .15f), () => { dark = !dark; App.Post(() => Hw.Dark = dark); }));
+        if (o.StageTile) small.Add(("sidebar_left", "Stage Manager", Stage.On ? "On" : "Off", Stage.On, Look.Accent, () => App.Post(() => Stage.Switch(!Stage.On))));
         if (mic) small.Add((micOff ? "mic_slash_fill" : "mic_fill", "Microphone", micOff ? "Muted" : "On", !micOff, Look.C(0xFF9F0A), () => { Hw.MicOff = micOff = !micOff; }));
 
         float half = (Wd - Gap) / 2f; int rows = o.Media ? Math.Max(1, small.Count) : (small.Count + 1) / 2; float th = o.Media ? (small.Count == 0 ? 0 : (Math.Max(150, rows * 46 + (rows - 1) * Gap) - (rows - 1) * Gap) / rows) : 50, tall = o.Media ? 150 + (rows > 2 ? rows * 46 + (rows - 1) * Gap - 150 : 0) : rows * (50 + Gap) - Gap;
@@ -30,7 +31,7 @@ sealed class Center : Pop
         if (o.Media) { From(n++, right, Pad); Media(small.Count == 0 ? x : x + half + Gap, y, small.Count == 0 ? Wd : half, tall); }
         if (tall > 0) y += tall + Gap; small.Clear(); if (o.Screenshot) small.Add(("camera_viewfinder", "Screenshot", "", false, Look.Accent, Shot.Start)); if (o.Recording) small.Add((Film.On ? "stop_fill" : "smallcircle_fill_circle", Film.On ? "Stop" : "Record", Film.On ? Film.Time : "", Film.On, Look.C(0xFF3B30), () => Film.Toggle(mon)));
         int round = quiet == null ? 0 : small.Count; if (quiet is { } q) small.Add(("moon_fill", "Focus", q ? "On" : "Off", q, Look.C(0x5E5CE6), () => { quiet = !q; Hw.Quiet = !q; })); float bx = x; for (int i = 0; i < small.Count; i++) { var t = small[i]; float w = i < round ? 50 : (Pad + Wd - bx - (small.Count - 1 - i) * Gap) / (small.Count - i); From(n++, right, Pad); if (Tile("r" + i, bx, y, w, 50, t.icon, t.name, t.say, t.on, t.c)) { t.act(); Dirty = true; } bx += w + Gap; }
-        if (small.Count > 0) y += 50 + Gap; if (o.Sound) { From(n++, right, Pad); y += Sound(x, y) + Gap; } From(n++, right, Pad); if (Pill("edit", "Edit Controls", Pad + Wd / 2f, y)) { Close(); App.Post(() => SettingsWindow.Toggle(mon, 6, true)); } y += 30 + Gap;
+        if (small.Count > 0) y += 50 + Gap; if (o.Sound) { From(n++, right, Pad); y += Sound(x, y) + Gap; } From(n++, right, Pad); if (Pill("edit", "Edit Controls", Pad + Wd / 2f, y)) { Close(); App.Post(() => SettingsWindow.Toggle(mon, 7, true)); } y += 30 + Gap;
         Zone(Pad, Pad, Pad + Wd, (int)Math.Max(Pad + 10, y - Gap)); G.Zoom(1, 0, 0);
     }
     bool Tile(string id, float x, float y, float w, float h, string icon, string name, string say, bool on, Color4 c)

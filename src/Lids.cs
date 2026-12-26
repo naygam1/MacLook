@@ -56,15 +56,17 @@ static class Lids
         mons = N.Monitors(); var open = N.Handles(); foreach (var l in all.Values) { l.Open = open.Contains(l.Win); if (!N.IsWindow(l.Win)) { Drop(l); continue; } Place(l); if (Environment.TickCount64 > l.Wait) N.Still(l.Win, true); }
         foreach (var h in open) if (!all.ContainsKey(h) && !N.IsIconic(h) && N.Obeys(h)) { var l = all[h] = new Lid { Win = h, Full = N.IsZoomed(h) }; uint t = N.GetWindowThreadProcessId(h, out uint p); l.Hook = N.SetWinEventHook(0x8001, 0x800B, 0, moved, p, t, 0); Look(l); }
     }
+    /// A window was put somewhere else in the order, and its lid has to go with it. Twice, because the window may take a moment.
+    public static void Follow(IntPtr h) { void Now() => N.PostThreadMessageW(thread, 0x400, h, 0); Now(); Task.Delay(40).ContinueWith(_ => Now()); }
     /// Minimizes a window with the dock effect.
-    public static void Down(IntPtr h) { if (all.TryGetValue(h, out var l)) l.Wait = Environment.TickCount64 + 1000; N.Still(h, false); N.ShowWindowAsync(h, 6); }
+    public static void Down(IntPtr h) { Stage.Last(h); if (all.TryGetValue(h, out var l)) l.Wait = Environment.TickCount64 + 1000; N.Still(h, false); N.ShowWindowAsync(h, 6); }
     public static void Stop() { foreach (var l in all.Values) N.Still(l.Win, false); }
     static void Drop(Lid l) { l.Turn++; N.Still(l.Win, false); all.TryRemove(l.Win, out _); N.UnhookWinEvent(l.Hook); foreach (var p in l.Parts) N.DwmUnregisterThumbnail(p); if (l.Me == 0) return; mine.TryRemove(l.Me, out _); N.DestroyWindow(l.Me); }
 
     /// Puts a lid directly above its window, so whatever covers the window covers the lid as well.
     static void Place(Lid l)
     {
-        bool down = N.IsIconic(l.Win), on = l.Open && !down && N.IsWindowVisible(l.Win), full = N.IsZoomed(l.Win); if (on && full != l.Full) { l.Full = full; Look(l); }
+        bool down = N.IsIconic(l.Win), on = l.Open && !down && N.IsWindowVisible(l.Win) && !Stage.Waits(l.Win), full = N.IsZoomed(l.Win); if (on && full != l.Full) { l.Full = full; Look(l); }
         if (!down) l.Left = 0; else if (l.On && Environment.TickCount64 < l.Wait) { if (l.Left == 0) { l.Left = Environment.TickCount64; Task.Delay(50).ContinueWith(_ => N.PostThreadMessageW(thread, 0x400, l.Win, 0)); } if (Environment.TickCount64 - l.Left < 40) return; } // with the dock effect the window is on the screen a moment longer
         var a = l.At; var r = N.Frame(l.Win); on = on && a != null && ((N.GetWindowLongPtrW(l.Win, -16) & 0xC00000) == 0xC00000 || !mons.Any(m => r.L <= m.R.L && r.T <= m.R.T && r.R >= m.R.R && r.B >= m.R.B)); // an app that fills the whole screen shows no buttons
         if (!on) { if (!l.On) return; l.On = false; N.ShowWindow(l.Me, 0); if (l.Left != 0) { l.Wait = l.Left = 0; N.Still(l.Win, true); } return; }
@@ -99,7 +101,7 @@ static class Lids
         if (m == 0x201) { held = lid; moving = false; N.GetCursorPos(out grip); N.SetCapture(h); N.SetForegroundWindow(lid.Win); }
         else if (m == 0x203) { if ((N.GetWindowLongPtrW(lid.Win, -16) & 0x10000) != 0) N.ShowWindowAsync(lid.Win, N.IsZoomed(lid.Win) ? 9 : 3); }
         else if (m == 0x200 && held == lid && (w & 1) != 0) Drag(lid);
-        else if (m is 0x202 or 0x215) { held = null; if (m == 0x202) N.ReleaseCapture(); }
+        else if (m is 0x202 or 0x215) { if (held == lid && moving) { var (win, was) = (lid.Win, at); App.Post(() => Stage.Dropped(win, was)); } held = null; if (m == 0x202) N.ReleaseCapture(); }
         else return N.DefWindowProcW(h, m, w, l); return 0;
     }
     static void Drag(Lid l)
@@ -107,7 +109,7 @@ static class Lids
         N.GetCursorPos(out var c); if (!moving && Math.Abs(c.X - grip.X) < 5 && Math.Abs(c.Y - grip.Y) < 5) return;
         if (!moving)
         {
-            moving = true; N.GetWindowRect(l.Win, out at); if (N.IsZoomed(l.Win)) { var p = new N.PLACE { cb = 44 }; N.GetWindowPlacement(l.Win, ref p); at.L = grip.X - (int)((long)(grip.X - at.L) * p.free.W / at.W); N.ShowWindowAsync(l.Win, 9); } // a full-size window gets its own size back, under the mouse
+            moving = true; App.Post(() => Stage.Hold(l.Win)); N.GetWindowRect(l.Win, out at); if (N.IsZoomed(l.Win)) { var p = new N.PLACE { cb = 44 }; N.GetWindowPlacement(l.Win, ref p); at.L = grip.X - (int)((long)(grip.X - at.L) * p.free.W / at.W); N.ShowWindowAsync(l.Win, 9); } // a full-size window gets its own size back, under the mouse
         }
         N.SetWindowPos(l.Win, 0, at.L + c.X - grip.X, at.T + c.Y - grip.Y, 0, 0, 0x4015);
     }

@@ -1,4 +1,5 @@
 using System.Drawing.Imaging;
+using System.Numerics;
 using System.Runtime.InteropServices;
 namespace MacLook;
 
@@ -62,17 +63,41 @@ sealed class Genie : Surface
     /// Drops the pictures of windows that came back in another way, or are closed.
     public static void Tidy() { foreach (var f in all.Values.Where(f => f.Way == 0 && (f.Ours ? SettingsWindow.Open == null : !N.IsIconic(f.H))).ToList()) Forget(f.H); }
 
-    // ---- drawing ----
-    /// Covers just the part of the screen that is needed, under the dock and the bar.
-    static void Go(Fly f)
+    // ---- windows that change places, for Stage Manager ----
+    /// From, To = the four corners of a picture on the screen in pixels. S0, S1 = its size at both ends without being turned. R0, R1 = how round its corners are.
+    public sealed class Trip { public Tex Pic; public Vector2[] From, To; public Vector2 S0, S1; public float R0, R1; }
+    const float Span = .45f; static List<Trip> trips = []; static Action start, end; static float run, gone; static long there; static bool carried;
+    public static bool Cards => end != null || carried;
+    /// first = the pictures lie over the real windows now, so those can change their order. arrived = the pictures are in their places.
+    public static void Send(List<Trip> l, Action first, Action arrived)
     {
-        all[f.H] = f; var b = f.R; void Add(RECT r) => b = new RECT { L = Math.Min(b.L, r.L), T = Math.Min(b.T, r.T), R = Math.Max(b.R, r.R), B = Math.Max(b.B, r.B) }; foreach (var m in Moving) { Add(m.R); Add(m.To); if (m.SkyR.H > 0) Add(m.SkyR); }
-        var w = one.whole; b = new RECT { L = Math.Max(b.L - Soft, w.L), T = Math.Max(b.T - Soft, w.T), R = Math.Min(b.R + Soft, w.R), B = Math.Min(b.B + Soft, w.B) };
-        one.X = b.L; one.Y = b.T; N.SetWindowPos(one.Out, Shell.Dock.In, b.L, b.T, b.W, b.H, 0x10); if (one.Visible) one.Render(); else one.Show(true);
+        Land(); if (one == null || l.Count == 0) { foreach (var t in l) t.Pic.Dispose(); first(); arrived(); return; } trips = l; start = first; end = arrived; run = -.035f; gone = there = 0; Cover(); Lights.Follow();
+    }
+    /// Pictures that hang on the mouse: To is where they belong now.
+    public static void Carry(List<Trip> l) { if (trips == l) { one.Dirty = true; return; } Land(); trips = l; carried = true; run = gone = 0; Cover(); }
+    /// Everything is in its place at once.
+    public static void Land() { bool had = Cards; Do(ref start); Do(ref end); Drop(); if (had) Lights.Follow(); }
+    public static void Drop() { foreach (var t in trips) t.Pic.Dispose(); trips = []; start = end = null; carried = false; }
+    static void Do(ref Action a) { var b = a; a = null; b?.Invoke(); }
+    static void Step()
+    {
+        var l = trips; run += Dt0; if (carried) return; if (start != null && run >= 0) App.Post(() => { if (trips == l) Do(ref start); });
+        if (end != null && run >= Span) App.Post(() => { if (trips != l || end == null) return; Do(ref start); there = Environment.TickCount64; Do(ref end); Lights.Follow(); }); else if (end == null && Environment.TickCount64 - there > 50 && (gone += Dt0 / .10f) >= 1) Drop();
+    }
+    static float Dt0 => one.Dt;
+
+    // ---- drawing ----
+    static void Go(Fly f) { all[f.H] = f; Cover(); }
+    /// Covers just the part of the screen that is needed, under the dock and the bar.
+    static void Cover()
+    {
+        var w = one.whole; var l = new List<RECT>(); foreach (var m in Moving) { l.Add(m.R); l.Add(m.To); if (m.SkyR.H > 0) l.Add(m.SkyR); } if (carried) l.Add(w); foreach (var p in trips.SelectMany(t => t.From.Concat(t.To))) l.Add(new RECT { L = (int)p.X, T = (int)p.Y, R = (int)p.X + 1, B = (int)p.Y + 1 });
+        var b = new RECT { L = l.Min(r => r.L), T = l.Min(r => r.T), R = l.Max(r => r.R), B = l.Max(r => r.B) }; b = new RECT { L = Math.Max(b.L - Soft, w.L), T = Math.Max(b.T - Soft, w.T), R = Math.Min(b.R + Soft, w.R), B = Math.Min(b.B + Soft, w.B) };
+        one.X = b.L; one.Y = b.T; N.SetWindowPos(one.Out, Shell.Dock.In, b.L, b.T, b.W, b.H, 0x10); if (one.Visible) one.Render(); else one.Show(true); if (trips.Count > 0) N.SetWindowPos(one.Out, Shell.Dock.In, 0, 0, 0, 0, 0x13);
     }
     protected override void Draw()
     {
-        long now = Environment.TickCount64;
+        long now = Environment.TickCount64; if (trips.Count > 0) Step();
         foreach (var f in Moving)
         {
             if (Shell.Dock.Slot(f.H) is { } to) f.To = to;
@@ -84,12 +109,18 @@ sealed class Genie : Surface
             }
             if (f.Sky != null) { float a = 1 - Smooth((f.T - .06f) / .07f); if (a > 0) G.Image(f.Sky, f.SkyR.L - X, f.SkyR.T - Y, f.SkyR.W, f.SkyR.H, a); else { f.Sky.Dispose(); f.Sky = null; } }
         }
-        Paint(); Shell.Dock.Dirty = true; if (Moving.Count > 0) Busy = true; else App.Post(() => { if (Moving.Count == 0) Show(false); });
+        Paint(false); if (Moving.Count > 0) Shell.Dock.Dirty = true; if (Moving.Count > 0 || trips.Count > 0) Busy = true; else { Shell.Dock.Dirty = true; App.Post(() => { if (Moving.Count == 0 && trips.Count == 0) Show(false); }); }
     }
+    static float Glide(float x) { x = 1 - Math.Clamp(x, 0, 1); return 1 - x * x * x * (4 - 3 * x); }
     static float Smooth(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
     /// Draws the windows that are on their way. The dock calls it too, for the part that lies on its glass.
-    public static void Paint()
+    public static void Paint(bool dock)
     {
+        Span<Vector2> p = stackalloc Vector2[4]; float q = carried ? Smooth(run / .16f) : Glide(run / Span); if (!dock) foreach (var t in trips)
+        {
+            for (int i = 0; i < 4; i++) p[i] = G.Here(Vector2.Lerp(t.From[i], t.To[i], q)); var s = Vector2.Lerp(t.S0, t.S1, q) / G.Unit; bool away = t.S1.X < t.S0.X; float big = t.S0.X == t.S1.X ? 1 : away ? 1 - q : q; // once it is a card again the strip draws it
+            G.Pane(t.Pic.S, p, s.X, s.Y, Look.Mix(t.R0, t.R1, q) / G.Unit, away ? gone > 0 ? 0 : 1 : 1 - gone, .34f, 1, null, null, 0, Look.Mix(16, 30, big), Look.Mix(5, 8, big));
+        }
         foreach (var f in Moving)
         {
             float t = Math.Max(f.T, 0); int d = f.To.W * 15 / 100; var icon = new RECT { L = f.To.L + d, T = f.To.T + d, R = f.To.R - d, B = f.To.B - d };

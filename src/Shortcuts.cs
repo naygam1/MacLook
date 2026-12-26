@@ -20,12 +20,12 @@ static class HotKeys
 /// Something happens when the mouse goes into a corner of a screen.
 static class Corners
 {
-    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k); static int at = -1, seen;
+    static int at = -1, seen;
     public static readonly (string name, Action act)[] Acts = [("–", null), ("Mission Control", () => Mission.Toggle()), ("App Windows", Mission.Front), ("Desktop", Shell.Desktop), ("Notification Center", () => Pop.Toggle("clock", () => new ClockPanel(Shell.Here))), ("Apps", () => Pop.Toggle("apps", () => new AppsPanel(Shell.Here, true))), ("Lock Screen", () => N.LockWorkStation())];
     public static void Update() { if (Set.I.Corners.Any(c => c > 0)) App.Every("corners", 40, Look); else App.Stop("corners"); }
     static void Look()
     {
-        if (Shell.Gaming || GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0) return; N.GetCursorPos(out var c); var r = Shell.Here.R; int x = c.X <= r.L + 1 ? 0 : c.X >= r.R - 2 ? 1 : -9, y = c.Y <= r.T + 1 ? 0 : c.Y >= r.B - 2 ? 2 : -9, now = Math.Max(-1, x + y);
+        if (Shell.Gaming || N.GetAsyncKeyState(1) < 0 || N.GetAsyncKeyState(2) < 0) return; N.GetCursorPos(out var c); var r = Shell.Here.R; int x = c.X <= r.L + 1 ? 0 : c.X >= r.R - 2 ? 1 : -9, y = c.Y <= r.T + 1 ? 0 : c.Y >= r.B - 2 ? 2 : -9, now = Math.Max(-1, x + y);
         if (now != at) { at = now; seen = 0; return; } if (now < 0 || ++seen != 2) return; Acts[Math.Clamp(Set.I.Corners[now], 0, Acts.Length - 1)].act?.Invoke(); // it has to stay there for a moment, so passing by does nothing
     }
 }

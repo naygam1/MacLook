@@ -115,7 +115,7 @@ static unsafe class Desk
         if (!on) return; if ((wall == null || wall.Lost) && Environment.TickCount64 >= retry) { retry = Environment.TickCount64 + 3000; wall?.Dispose(); wall = null; Start(); } // Explorer restarts and driver resets land here
         bool any = false, fresh = false; void Take(Cap c, bool moved) { if (c.Poll() | moved && (fresh = true)) foreach (var s in Surface.All) if (s.Live && !(s.Low && c != wall) && (moved || c.Changed.Any(r => N.Hits(s.GlassZone, r)))) any = s.Dirty = true; }
         if (wall != null) Take(wall, false); foreach (var c in under) { var r = N.Frame(c.H); bool moved = !r.Equals(c.R); c.R = r; Take(c, moved); }
-        foreach (var c in caps.Values) { if (!N.IsIconic(c.H) && N.Frame(c.H) is { L: > -30000 } r) c.Place = r; if (!under.Contains(c) && c.Poll()) fresh = true; }
+        foreach (var c in caps.Values) { if (!N.IsIconic(c.H) && N.Frame(c.H) is { L: > -30000 } r) c.Place = r; if (!under.Contains(c) && c.Poll()) { fresh = true; if (Stage.Waits(c.H)) Stage.Wake(); } }
         if (any) Stamp++; if (fresh) Mission.Wake();
     }
 
@@ -125,7 +125,7 @@ static unsafe class Desk
     /// Finds the windows that lie behind our glass and starts copying them.
     public static void Search()
     {
-        if (!on) return; var zones = Surface.All.Where(s => s.Visible && s.Live && !s.Low).Select(s => s.GlassZone).ToList(); var now = new List<IntPtr>(); var open = N.Handles(); var shown = open.Where(h => !N.IsIconic(h)).Select(h => (h, r: N.Frame(h))).ToList(); if (N.Bare || Mission.Shown) shown.Clear(); Board.Lift(N.Bare); // "show desktop": the windows lie under it then
+        if (!on) return; var zones = Surface.All.Where(s => s.Visible && s.Live && !s.Low).Select(s => s.GlassZone).ToList(); var now = new List<IntPtr>(); var open = N.Handles(out int under0); var shown = open.Take(under0).Where(h => !N.IsIconic(h)).Select(h => (h, r: N.Frame(h))).ToList(); if (N.Bare || Mission.Shown) shown.Clear(); Board.Lift(N.Bare); Stage.Lift(N.Bare); // "show desktop": the windows lie under it then
         foreach (var s in Surface.All) if (s.Low) { var z = s.GlassZone; s.Covered = Mission.Shown || shown.Any(w => w.r.L <= z.L && w.r.T <= z.T && w.r.R >= z.R && w.r.B >= z.B); }
         if (zones.Count > 0) foreach (var (h, r) in shown)
             {
@@ -134,9 +134,9 @@ static unsafe class Desk
             }
         var front = N.GetForegroundWindow(); bool more = Set.I.Genie && !now.Contains(front) && shown.Any(w => w.h == front); // the window in front is always copied, so there is a picture of it the moment it is minimized
         long t = Environment.TickCount64; var list = new List<Cap>();
-        foreach (var h in (more ? now.Append(front) : now).Concat(Extra).Distinct())
+        foreach (var h in (more ? now.Append(front) : now).Concat(Extra).Concat(Stage.Wins).Distinct())
         {
-            if (caps.TryGetValue(h, out var c)) { bool seen = now.Contains(h); c.Seen = t; c.Pace(seen || Extra.Contains(h) ? 33 : 100); if (!c.Lost && seen) list.Insert(0, c); continue; }
+            if (caps.TryGetValue(h, out var c)) { bool seen = now.Contains(h); c.Seen = t; c.Pace(seen || Extra.Contains(h) ? 33 : Stage.Waits(h) ? 250 : 100); if (!c.Lost && seen) list.Insert(0, c); continue; }
             if (!bad.ContainsKey(h) && starting.Add(h)) Task.Run(() => { Cap n = null; try { n = new Cap(h, 33); } catch { } App.Post(() => { starting.Remove(h); if (n == null) return; if (!on) { n.Dispose(); return; } n.Seen = Environment.TickCount64; caps[h] = n; Search(); }); });
         }
         if (!list.SequenceEqual(under)) { under = list; foreach (var c in under) { c.Fresh = true; c.R = N.Frame(c.H); } Stamp++; foreach (var s in Surface.All) if (s.Live) s.Dirty = true; }

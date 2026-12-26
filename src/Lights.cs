@@ -4,7 +4,7 @@ namespace MacLook;
 sealed class Lights : Surface
 {
     const float Wd = 72, Hg = 26, Gap = 5, Pad = 2; static readonly List<Lights> all = new(); static IntPtr win, hook; static long since; readonly Mon mon;
-    static readonly N.EventProc moved = (_, _, h, what, _, _, _) => { if (h != win || what != 0) return; try { Follow(); } catch (Exception e) { App.Log(e); } }; // Windows calls this directly, so an error in here would end the program
+    static readonly N.EventProc moved = (_, _, h, what, _, _, _) => { if (h != win || what != 0) return; try { Follow(); Stage.Follow(); } catch (Exception e) { App.Log(e); } }; // Windows calls this directly, so an error in here would end the program
     /// The screen whose menu bar has them now, and which of them the window can use (see Buttons).
     public static RECT? InBar { get; private set; } public static int Works { get; private set; }
 
@@ -27,9 +27,9 @@ sealed class Lights : Surface
     public static void Follow()
     {
         Lights to = null; RECT? bar = null;
-        if (win != 0 && !Mission.Shown && N.IsWindowVisible(win) && !N.IsIconic(win))
+        if (win != 0 && !Mission.Shown && !Genie.Cards && N.IsWindowVisible(win) && !N.IsIconic(win))
         {
-            var r = N.Frame(win); var on = all.MaxBy(l => Math.Max(0, Math.Min(l.mon.R.R, r.R) - Math.Max(l.mon.R.L, r.L)) * (long)Math.Max(0, Math.Min(l.mon.R.B, r.B) - Math.Max(l.mon.R.T, r.T)));
+            var r = N.Frame(win); var on = all.MaxBy(l => N.Share(l.mon.R, r));
             if (Spot(r, Shell.Area(on.mon), (int)(Wd * on.Z), (int)((Hg + Gap) * on.Z)) is { } p) { to = on; int x = p.X - (int)(Pad * on.Z), y = p.Y - (int)(Pad * on.Z); if (x != on.X || y != on.Y) on.Move(x, y); if (!on.Visible) { on.Kick("seen", 0); on.Show(true); } }
             else bar = (Shell.Bars.Find(b => b.Mon.R.Equals(on.mon.R)) ?? Shell.Bars.Find(b => b.Mon.Primary))?.Mon.R;
         }

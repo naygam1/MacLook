@@ -24,7 +24,8 @@ sealed class Set
     public bool SecondBar = true; public float Zoom = 1;
     // widgets
     public bool Widgets = true, WidgetDim, WidgetLock; public int WidgetStyle; public float WidgetSize = 1; public bool? Fahrenheit;
-    // windows
+    // windows; StageHide: the waiting apps only come out when the mouse touches the edge
+    public bool Stage, StageHide, StageTile = true;
     public bool KeyMission = true, KeyApp = true, KeySearch; public int[] Corners = new int[4];
 
     public static void Load() { try { if (File.Exists(File0)) I = JsonSerializer.Deserialize<Set>(File.ReadAllText(File0), how) ?? new(); } catch (Exception e) { App.Log(e); } }
@@ -96,7 +97,7 @@ static unsafe class App
         using var quitEv = new EventWaitHandle(false, EventResetMode.AutoReset, "MacLook.quit"); ThreadPool.RegisterWaitForSingleObject(quitEv, (_, _) => Quit(), null, -1, true);
         if (!Trial) { Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--guard " + Environment.ProcessId) { UseShellExecute = false }); Taskbar.Hide(); } // if this program ever crashes, the guard copy brings the Windows taskbar back
         string bad = null; try { G.Start(); Log($"version {FileVersionInfo.GetVersionInfo(Environment.ProcessPath).ProductVersion}, Windows {Environment.OSVersion.Version.Build}.{Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "UBR", 0)}, {G.Card}, screens: {Shell.Screens(N.Monitors())}"); Desk.Start(); Shell.Start(); if (!Trial) Links(); Run(); } catch (Exception e) { Log(e); bad = e.Message; }
-        Film.Quit();
+        Film.Quit(); Stage.Stop();
         foreach (var s in Surface.All.ToArray()) s.Destroy(); Tray.Stop(); Lids.Stop(); Desk.Stop(); if (!Trial && !again) Taskbar.Restore(); one.ReleaseMutex(); if (again) Next(); if (bad != null) System.Windows.Forms.MessageBox.Show("Mac Look had to stop:\n" + bad + "\n\nMore is in " + Path.Combine(Home, "log.txt"), "Mac Look"); return 0;
     }
     static bool again;
@@ -159,7 +160,7 @@ static class Shell
     public static void Start()
     {
         mons = N.Monitors(); _ = new Genie(new RECT { L = mons.Min(m => m.R.L), T = mons.Min(m => m.R.T), R = mons.Max(m => m.R.R), B = mons.Max(m => m.R.B) }); // before the dock, so it is drawn before it
-        Build(); foreach (var m in mons) _ = new Lights(m); Lids.Start(); Board.Load(); Board.Build(); hook = (_, _, h, _, _, _, _) => { try { Focus(h); } catch (Exception e) { App.Log(e); } }; // Windows calls this directly, so an error in here would end the program
+        Build(); foreach (var m in mons) _ = new Lights(m); Lids.Start(); Board.Load(); Board.Build(); if (Set.I.Stage) Stage.Start(); hook = (_, _, h, _, _, _, _) => { try { Focus(h); } catch (Exception e) { App.Log(e); } }; // Windows calls this directly, so an error in here would end the program
         N.SetWinEventHook(3, 3, 0, hook, 0, 0, 2); Focus(N.GetForegroundWindow()); if (!App.Trial) Tray.Start();
         HotKeys.Update(); MacLook.Corners.Update(); App.Every("tick", 400, Tick); App.Every("search", 100, () => { if (!gaming) Desk.Search(); }); App.After("genie", 2500, Genie.Practice); App.After("apps", 8000, Catalog.Load); App.After("pics", 12000, () => { foreach (var e in Catalog.All) _ = e.Pic; }); // so the Apps window opens complete
     }
@@ -169,11 +170,12 @@ static class Shell
         foreach (var s in Surface.All.Where(s => s is MacLook.Dock or Bar).ToArray()) s.Destroy(); Bars.Clear();
         mons = N.Monitors(); screens = mons.Select(m => (m.R, m.Z)).ToList(); var main = mons.First(m => m.Primary); Dock = new Dock(main); foreach (var m in mons) if (m.Primary || Set.I.SecondBar) Bars.Add(new Bar(m)); Dock.Show(true); foreach (var b in Bars) { b.Show(true); b.Front(); } Claim();
     }
-    public static void Claim() { Dock.Claim(); foreach (var b in Bars) b.Claim(); Board.Place(); }
+    public static void Claim() { Dock.Claim(); foreach (var b in Bars) b.Claim(); Stage.Claim(); Board.Place(); }
 
+    static IntPtr seen;
     static void Focus(IntPtr h)
     {
-        if (h == 0) return; N.GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId) return; if (Mission.Shown) Mission.Leave(h);
+        if (h == 0) return; seen = h; N.GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId) return; if (Mission.Shown) Mission.Leave(h);
         if (Pop.Cur is { } open) { N.GetWindowThreadProcessId(N.GetForegroundWindow(), out uint now); if (now != Environment.ProcessId && !(open is Gallery && N.Class(h) is "Progman" or "WorkerW")) open.Close(); } // normally it closes itself when it loses the keyboard
         var c = N.Class(h); if (c is "Shell_TrayWnd" or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "TopLevelWindowForOverflowXamlIsland" or "ForegroundStaging") return;
         Front = c is "Progman" or "WorkerW" ? null : N.Describe(h); foreach (var b in Bars) b.Front(); Fullscreen(); Lights.Aim(); HotKeys.Update(); if (!gaming) Desk.Search();
@@ -189,7 +191,7 @@ static class Shell
     /// The screen the mouse is on.
     public static Mon Here { get { N.GetCursorPos(out var c); return mons.FirstOrDefault(m => c.X >= m.R.L && c.X < m.R.R && c.Y >= m.R.T && c.Y < m.R.B) ?? mons.First(m => m.Primary); } }
     /// The part of a screen between the bar and the dock.
-    public static RECT Area(Mon m) { var r = m.R; var b = Bars.FirstOrDefault(b => b.Mon.R.Equals(m.R)); if (b != null) r.T += b.Room; if (m.Primary) Dock?.Take(ref r); return r; }
+    public static RECT Area(Mon m) { var r = m.R; var b = Bars.FirstOrDefault(b => b.Mon.R.Equals(m.R)); if (b != null) r.T += b.Room; if (m.Primary) Dock?.Take(ref r); Stage.Take(m, ref r); return r; }
     /// Shows the desktop, or brings the windows back.
     public static void Desktop() { dynamic s = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")); s.ToggleDesktop(); }
     static bool bare;
@@ -202,19 +204,19 @@ static class Shell
     static void Fullscreen()
     {
         if (!mons.Any(m => Covers(m) && !hidden.Contains(m.R))) covered = 0; else if (covered == 0) { covered = Environment.TickCount64; App.After("full", 150, Fullscreen); return; } else if (Environment.TickCount64 - covered < 140) return; // some windows fill the screen only for a moment, and everything would vanish and come back
-        bool full = false; foreach (var m in mons) { bool c = Covers(m); if (m.Primary) full = c; foreach (var b in Bars) if (b.Mon.R.Equals(m.R)) b.Show(!c); if (c != hidden.Contains(m.R)) { if (c) hidden.Add(m.R); else hidden.Remove(m.R); Board.Hide(hidden.Contains); } }
-        Dock.Show(!full); if (full == gaming) return; gaming = full; if (full) { var h = N.GetForegroundWindow(); App.Log($"makes room for a full screen: {Path.GetFileName(N.Describe(h).Exe)}, {N.Class(h)}"); } Lights.Aim(); HotKeys.Update(); if (full) { Mission.End(); Desk.Stop(); } else Desk.Start();
+        bool full = false; foreach (var m in mons) { bool c = Covers(m); if (m.Primary) full = c; foreach (var b in Bars) if (b.Mon.R.Equals(m.R)) b.Show(!c); if (c != hidden.Contains(m.R)) { if (c) hidden.Add(m.R); else hidden.Remove(m.R); Board.Hide(hidden.Contains); Stage.Hide(hidden.Contains); } }
+        Dock.Show(!full); if (full == gaming) return; gaming = full; if (full) { var h = N.GetForegroundWindow(); App.Log($"makes room for a full screen: {Path.GetFileName(N.Describe(h).Exe)}, {N.Class(h)}"); } Lights.Aim(); HotKeys.Update(); if (full) { Mission.End(); Desk.Stop(); } else Desk.Start(); Mission.Peek(!full && Stage.On); Dock.Refresh();
     }
     public static string Screens(List<Mon> l) => string.Join(", ", l.Select(m => $"{m.R.W}x{m.R.H} at {m.R.L},{m.R.T} {m.Z * 100:0} %"));
     static void Tick()
     {
-        Taskbar.Keep(); Fullscreen(); if (gaming) return; foreach (var b in Bars) b.Tick(); Lights.Aim(); Board.Tick(); if (++tick % 5 != 0) return;
+        Taskbar.Keep(); if (N.GetForegroundWindow() is var h && h != seen) Focus(h); Fullscreen(); if (gaming) return; foreach (var b in Bars) b.Tick(); Lights.Aim(); Board.Tick(); if (++tick % 5 != 0) return;
         Dock.Refresh(); Genie.Tidy(); bool dark = Hw.Dark; if (Set.I.AutoDark) { if (dark != Night) Hw.Dark = dark = Night; } if (dark != Look.Dark) { Look.Dark = dark; Set.Changed(); }
         var now = N.Monitors(); if (!now.Select(m => (m.R, m.Z)).SequenceEqual(screens)) { if (Screens(now) is var seen && seen == other) App.Restart("other screens: " + seen); other = seen; return; } // a screen was added, removed or resized, and not just for a moment, as when a game starts
         other = null;
         if (App.Trial) return; var off = now.Where(m => !m.Work.Equals(Area(m))).ToList(); if (off.Count == 0) { tries = 0; wait = 0; return; }
         // Another program may keep a strip for itself, so the space never becomes what we want. Asking for it again every two seconds would make everything jump for ever, so each time it waits twice as long.
         long t = Environment.TickCount64; if (t < wait) return; wait = t + (2000L << Math.Min(tries, 8)); if (++tries == 4) App.Log("the free space stays different: " + string.Join(", ", off.Select(m => { var a = Area(m); return $"{m.Work.L},{m.Work.T} {m.Work.W}x{m.Work.H} instead of {a.L},{a.T} {a.W}x{a.H}"; })));
-        foreach (var m in off) { Bars.FirstOrDefault(b => b.Mon.R.Equals(m.R))?.Claim(); if (m.Primary) Dock.Claim(); }
+        foreach (var m in off) { Bars.FirstOrDefault(b => b.Mon.R.Equals(m.R))?.Claim(); if (m.Primary) Dock.Claim(); } Stage.Claim();
     }
 }

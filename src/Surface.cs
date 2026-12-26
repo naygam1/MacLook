@@ -39,6 +39,8 @@ static unsafe partial class N
     public static void Leave(IntPtr h) { var t = new TRACK { cb = sizeof(TRACK), f = 2, h = h }; TrackMouseEvent(ref t); }
     /// Where a window really is, without its invisible borders.
     public static RECT Frame(IntPtr h) { if (DwmGetWindowAttribute(h, 9, out RECT r, 16) != 0) GetWindowRect(h, out r); return r; }
+    /// How many pixels two places have in common.
+    public static long Share(RECT a, RECT b) => Math.Max(0, Math.Min(a.R, b.R) - Math.Max(a.L, b.L)) * (long)Math.Max(0, Math.Min(a.B, b.B) - Math.Max(a.T, b.T));
     public static bool Hits(RECT a, RECT b) => a.L < b.R && b.L < a.R && a.T < b.B && b.T < a.B;
 }
 
@@ -81,7 +83,7 @@ abstract unsafe partial class Surface
         if (on) Render(); N.ShowWindow(Out, on ? 8 : 0); N.ShowWindow(In, on ? 8 : 0); if (on && Low) Layer(1);
     }
     /// 1 = below all windows, -1 = above all windows.
-    public void Layer(int where) { if (where < 0) { N.SetWindowPos(In, where, 0, 0, 0, 0, 0x213); N.SetWindowPos(Out, where, 0, 0, 0, 0, 0x213); return; } foreach (var h in new[] { Out, In }) { N.SetWindowPos(h, -2, 0, 0, 0, 0, 0x213); N.SetWindowPos(h, where, 0, 0, 0, 0, 0x213); } }
+    public void Layer(int where) { if (where < 0) { N.SetWindowPos(In, where, 0, 0, 0, 0, 0x213); N.SetWindowPos(Out, where, 0, 0, 0, 0, 0x213); return; } foreach (var h in new[] { Out, In }) { N.SetWindowPos(h, -2, 0, 0, 0, 0, 0x213); N.SetWindowPos(h, Stage.Floor, 0, 0, 0, 0, 0x213); } }
     /// The part of the screen that takes the mouse.
     protected void Zone(float l, float t, float r, float b)
     {

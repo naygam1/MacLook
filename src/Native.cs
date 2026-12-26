@@ -25,6 +25,7 @@ static unsafe partial class N
     [DllImport(U)] public static extern long SetWindowLongPtrW(IntPtr h, int i, long v);
     [DllImport(U)] public static extern IntPtr GetWindow(IntPtr h, uint c);
     [DllImport(U)] public static extern IntPtr GetAncestor(IntPtr h, uint f);
+    [DllImport(U)] public static extern short GetAsyncKeyState(int k);
     [DllImport(U, CharSet = CharSet.Unicode)] public static extern IntPtr GetPropW(IntPtr h, string name);
     [DllImport(U)] public static extern IntPtr WindowFromPoint(POINT p);
     [DllImport(U, CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
@@ -32,6 +33,10 @@ static unsafe partial class N
     [DllImport(U)] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
     [DllImport(U)] public static extern IntPtr GetForegroundWindow();
     [DllImport(U)] public static extern bool SetForegroundWindow(IntPtr h);
+    public delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
+    [DllImport(U)] public static extern IntPtr SetWindowsHookExW(int kind, HookProc p, IntPtr module, uint thread);
+    [DllImport(U)] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr w, IntPtr l);
+    [DllImport(U)] public static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport(U)] public static extern bool ShowWindowAsync(IntPtr h, int c);
     [DllImport(U)] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport(U)] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
@@ -133,17 +138,28 @@ static unsafe partial class N
     public static Win Describe(IntPtr h) { GetWindowThreadProcessId(h, out uint pid); var p = Proc(pid); return new Win(h, WindowId(h) ?? p.id, p.exe, Text(h)); }
 
     /// The windows a taskbar would list, front to back. Bare = "show desktop" is on: the desktop then lies above the windows.
-    public static bool Bare; [DllImport(U)] static extern IntPtr GetShellWindow();
-    public static List<IntPtr> Handles()
+    public static bool Bare; [DllImport(U)] public static extern IntPtr GetShellWindow();
+    public static List<IntPtr> Handles() => Handles(out _);
+    /// under = from this one on they wait in the strip of Stage Manager and cannot be seen.
+    public static List<IntPtr> Handles(out int under)
     {
-        var l = new List<IntPtr>(); var desk = GetShellWindow(); int above = 999;
+        var l = new List<IntPtr>(); var desk = GetShellWindow(); int above = 999, wait = 999;
         EnumWindows((h, _) =>
         {
-            if (h == desk) above = l.Count; if (!IsWindowVisible(h)) return true; long ex = GetWindowLongPtrW(h, -20); if ((ex & 0x80020) == 0x80020 || (ex & 0x40000) == 0 && ((ex & 0x8000080) != 0 || GetWindow(h, 4) != 0)) return true; // the first: see-through for the mouse, like the overlay of a graphics card that lies over the whole screen
+            if (h == desk) above = l.Count; if (wait == 999 && Stage.Covers(h)) wait = l.Count; if (!IsWindowVisible(h)) return true; long ex = GetWindowLongPtrW(h, -20); if ((ex & 0x80020) == 0x80020 || (ex & 0x40000) == 0 && ((ex & 0x8000080) != 0 || GetWindow(h, 4) != 0)) return true; // the first: see-through for the mouse, like the overlay of a graphics card that lies over the whole screen
             if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) return true; GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId || Text(h) == "" || Class(h) is "Progman" or "WorkerW") return true; l.Add(h); return true;
         }, 0);
-        Bare = l.Count > above; return l;
+        Bare = l.Count > above; under = wait; return l;
     }
+    /// Gives a window the keyboard. Windows only lets the program do it that was used last; an empty movement of the mouse counts as that.
+    public static bool Front(IntPtr h) { if (SetForegroundWindow(h)) return true; SendInput(1, [new INPUT()], sizeof(INPUT)); return SetForegroundWindow(h); }
+    /// The open dialogs of a window, back to front, without those that always stay on top.
+    public static List<IntPtr> Dialogs(IntPtr of)
+    {
+        var l = new List<IntPtr>(); EnumWindows((h, _) => { if (IsWindowVisible(h) && (GetWindowLongPtrW(h, -20) & 8) == 0) for (var o = GetWindow(h, 4); o != 0; o = GetWindow(o, 4)) if (o == of) { l.Insert(0, h); break; } return true; }, 0); return l;
+    }
+    /// An invisible window of our own in front of all normal ones. What is put behind it lies in front, too: a program in the background may do that, but not simply ask for the top. Behind another program's window that always stays on top it would become one of those.
+    public static IntPtr Top() { if (mark == 0) mark = CreateWindowExW(0x8000080, "Static", "", 0x80000000, 0, 0, 0, 0, 0, 0, 0, 0); SetWindowPos(mark, -1, 0, 0, 0, 0, 0x13); SetWindowPos(mark, -2, 0, 0, 0, 0, 0x13); return mark; } static IntPtr mark;
     public static List<Win> Windows() => Handles().Select(Describe).ToList();
 
     public static bool TrashFull() { var i = new SHQUERYRBINFO { cb = sizeof(SHQUERYRBINFO) }; return SHQueryRecycleBinW(null, ref i) == 0 && i.items > 0; }
