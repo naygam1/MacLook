@@ -46,7 +46,7 @@ $csc = Get-ChildItem C:\Windows\Microsoft.NET\Framework*\v4*\csc.exe | Select-Ob
 $app = Split-Path (Split-Path (Resolve-Path $Exe)); $path = (Resolve-Path $Exe).Path; Set-Content "$app\settings.json" ('{ "Stage": true, "StageHide": ' + "$([bool]$Hide)".ToLower() + ' }'); (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
 $p = @{}; function Win($name, $say) { $script:p[$name] = Start-Process "$Out\$name.exe" "$name $say" -PassThru; Start-Sleep -Milliseconds 900; $script:p[$name].Refresh() }
 Win 'Delta' '#8e44ad 100 100 700 500 max'; Win 'Alpha' '#c0392b 60 160 900 600 two'; Win 'Beta' '#2980b9 700 300 900 600 box'; Win 'Gamma' '#27ae60 1200 180 600 460'
-[S]::Shut('System Properties'); Start-Sleep 1; Say 'before'
+Get-Process | Where-Object MainWindowTitle -in 'System Properties', 'Performance Options' | Stop-Process -Force; Start-Sleep 1; Say 'before'
 if ($Probe) {
   $h = $p['Alpha'].MainWindowHandle
   function Drag($t, $mid, $edge, $after) {
@@ -68,7 +68,7 @@ if ($Hide) {
   [S]::Keys(0x5B, 0x44); Shot 'win-d'; [S]::Click(90, (Card 2 4)); Film 'after-d' 7; Shot 'win-d-picked'; [S]::Keys(0x5B, 0x44); Start-Sleep 1; [S]::Keys(0x5B, 0x44); Film 'd-d' 5; Shot 'win-d-twice'
   $y = Card 0 3; [S]::Move(90, $y); Start-Sleep -Milliseconds 150; [S]::Down(); [S]::Slide(90, $y, 1000, 560, 500); Film 'drag' 2; [S]::Up(); Film 'join' 6; Shot 'joined'
   function Pull($name) { $h = [S]::GetForegroundWindow(); $r = [S]::Rect($h); "in front: $([S]::Text($h)) at $([S]::Place($h))"; [S]::Move($r.L + 200, $r.T + 14); Start-Sleep -Milliseconds 150; [S]::Down(); [S]::Slide(($r.L + 200), ($r.T + 14), 90, 540, 600); Film "pull$name" 2; [S]::Up(); Film "leave$name" 6; Shot "left$name"; Start-Sleep 2; Say '  2 s later'; "its real place now: $([S]::Place($h)), full: $([S]::IsZoomed($h)), arranged: $([S]::IsWindowArranged($h))" }
-  Pull '-a'; Pull '-b'; [S]::Click(90, (Card 0 4)); Film 'return' 7; Shot 'returned'; $h = [S]::GetForegroundWindow(); "back: $([S]::Text($h)) at $([S]::Place($h)), full: $([S]::IsZoomed($h))"
+  Pull '-a'; "snapping is on: $([S]::Docks())"; Pull '-b'; "snapping is on: $([S]::Docks())"; [S]::Click(90, (Card 0 4)); Film 'return' 7; Shot 'returned'; $h = [S]::GetForegroundWindow(); "back: $([S]::Text($h)) at $([S]::Place($h)), full: $([S]::IsZoomed($h))"
   [S]::Keys(0x11, 0x26); Film 'mission' 5; Shot 'mission-open'; [S]::Keys(0x1B); Film 'mission-shut' 5; Shot 'mission-gone'
   Win 'Epsilon' '#d35400 500 250 800 560'; Film 'new' 6; Shot 'new-window'; $p['Epsilon'].Kill(); Film 'closed' 6; Shot 'closed-window'
   $h = [S]::GetForegroundWindow(); "in front: $([S]::Text($h)); yellow button: $([S]::Yellow() -ne 0)"; Film 'yellow' 6; Shot 'minimized'; [void][S]::ShowWindowAsync($h, 9); Film 'restore' 6; Shot 'restored'

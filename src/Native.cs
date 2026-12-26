@@ -35,6 +35,8 @@ static unsafe partial class N
     [DllImport(U)] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport(U)] public static extern bool IsWindowArranged(IntPtr h);
     [DllImport(U)] public static extern void SwitchToThisWindow(IntPtr h, bool alt);
+    [DllImport(U, EntryPoint = "SystemParametersInfoW")] public static extern bool Param(uint what, uint n, IntPtr v, uint f);
+    [DllImport(U, EntryPoint = "SystemParametersInfoW")] public static extern bool Param(uint what, uint n, out int v, uint f);
     [DllImport(U)] public static extern bool ShowWindowAsync(IntPtr h, int c);
     [DllImport(U)] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport(U)] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
@@ -148,6 +150,11 @@ static unsafe partial class N
             if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) return true; GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId || Text(h) == "" || Class(h) is "Progman" or "WorkerW") return true; l.Add(h); return true;
         }, 0);
         Bare = l.Count > above; under = wait; return l;
+    }
+    /// The open dialogs of a window, back to front, without those that always stay on top.
+    public static List<IntPtr> Dialogs(IntPtr of)
+    {
+        var l = new List<IntPtr>(); EnumWindows((h, _) => { if (IsWindowVisible(h) && (GetWindowLongPtrW(h, -20) & 8) == 0) for (var o = GetWindow(h, 4); o != 0; o = GetWindow(o, 4)) if (o == of) { l.Insert(0, h); break; } return true; }, 0); return l;
     }
     /// An invisible window of our own in front of all normal ones. What is put behind it lies in front, too: a program in the background may do that, but not simply ask for the top. Behind another program's window that always stays on top it would become one of those.
     public static IntPtr Top() { if (mark == 0) mark = CreateWindowExW(0x8000080, "Static", "", 0x80000000, 0, 0, 0, 0, 0, 0, 0, 0); SetWindowPos(mark, -1, 0, 0, 0, 0, 0x13); SetWindowPos(mark, -2, 0, 0, 0, 0, 0x13); return mark; } static IntPtr mark;
