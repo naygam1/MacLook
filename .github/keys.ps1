@@ -16,7 +16,7 @@ function Page { [S]::Click(1747, 15); Start-Sleep -Milliseconds 900; [S]::Click(
 $altW = 0x12, 0x57; $up = 0x11, 0x26; $down = 0x11, 0x28; $csJ = 0x11, 0x10, 0x4A; $note = Start-Process notepad -PassThru; Start-Sleep 2; $note.Refresh(); $hn = $note.MainWindowHandle; [void][K]::SetWindowPos($hn, $z, 20, 500, 500, 380, 4); Start-Process $path; Start-Sleep 7
 Opens 'at first Ctrl + Up' $true $up; Page; Shot 'page'; $first = Saved
 Row 0; Shot 'asking'; Tap 0x57; Shot 'only-w'; Is 'a letter alone changes nothing' $first (Saved)
-[K]::keybd_event(0x12, 0, 0, $z); [K]::keybd_event(0x57, 0, 0, $z); Start-Sleep -Milliseconds 400; 1..25 | ForEach-Object { [K]::keybd_event(0x57, 0, 0, $z); Start-Sleep -Milliseconds 33 }; Is 'holding the new keys opens nothing' $false (Mission); [K]::keybd_event(0x57, 0, 2, $z); [K]::keybd_event(0x12, 0, 2, $z)
+[K]::keybd_event(0x12, 0, 0, $z); [K]::keybd_event(0x57, 0, 0, $z); Start-Sleep -Milliseconds 400; $seen = 0; 1..45 | ForEach-Object { [K]::keybd_event(0x57, 0, 0, $z); Start-Sleep -Milliseconds 33; if (Mission) { $seen++ } }; Is 'holding the new keys never opens it' 0 $seen; Shot 'held'; [K]::keybd_event(0x57, 0, 2, $z); [K]::keybd_event(0x12, 0, 2, $z)
 Shot 'alt-w'; Is 'Alt + W is saved' '343 552 288 True True False' (Saved); Tap $altW; Shot 'mission'; Is 'Alt + W opens it' $true (Mission); Tap 0x1B; Opens 'the old Ctrl + Up' $false $up
 Row 1; Tap $altW; Shot 'same-twice'; Opens 'Alt + W, now chosen twice,' $true $altW
 Row 1; Tap $csJ; Shot 'ctrl-shift-j'; Is 'Ctrl + Shift + J is saved' '343 1610 288 True True False' (Saved); [void][S]::Raise($hn); Start-Sleep -Milliseconds 600; Tap $csJ; Shot 'app-windows'; Is 'Ctrl + Shift + J opens the app windows' $true (Mission); Tap 0x1B
