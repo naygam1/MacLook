@@ -77,6 +77,7 @@ if ($Hide) {
   Win 'Epsilon' '#d35400 500 250 800 560'; Film 'new' 6; Shot 'new-window'; $p['Epsilon'].Kill(); Film 'closed' 6; Shot 'closed-window'
   $h = [S]::GetForegroundWindow(); "in front: $([S]::Text($h)); yellow button: $([S]::Yellow() -ne 0)"; Film 'yellow' 6; Shot 'minimized'; [void][S]::ShowWindowAsync($h, 9); Film 'restore' 6; Shot 'restored'
   $g = $p['Gamma'].MainWindowHandle; "Windows brings Gamma to the front: $([S]::Raise($g))"; Film 'raise' 6; Shot 'raised'
+  [S]::Click(1747, 15); Start-Sleep -Milliseconds 800; [S]::Click(1670, 115); Shot 'switched-off' 1600; [S]::Click(1670, 115); Film 'turn-on' 9; Shot 'switched-on' 1200; [S]::Keys(0x1B); Shot 'center-closed'
 }
 Start-Process $path -ArgumentList '--quit' -Wait; Shot 'after-quit' 2500
 '==== its own log'; Get-Content "$app\log.txt" -ErrorAction SilentlyContinue

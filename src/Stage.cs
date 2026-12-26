@@ -12,7 +12,7 @@ sealed class Stage : Surface
     /// At = where the window is seen. Again = it was maximized when it was put aside, and becomes so again on the stage.
     sealed class Shot { public Tex Pic; public int Count; public RECT At; public bool Full, Again; }
     const float Step = 136, Wide = 180, Turn = 25 * MathF.PI / 180, Eye = 700; // measured in units on a screen 1920 wide; Eye = how far away the one who looks at the turned cards is
-    static int ids; static readonly List<Stage> all = new(); static readonly Dictionary<IntPtr, Shot> shots = new(); static readonly Dictionary<IntPtr, long> fresh = new(); static readonly Dictionary<IntPtr, RECT> put = new(); static readonly List<IntPtr> side = new(); static IntPtr skip, grip; static RECT from; static bool bare, big; static long calm; static N.WndProc proc;
+    static int ids; static readonly List<Stage> all = new(); static readonly Dictionary<IntPtr, Shot> shots = new(); static readonly Dictionary<IntPtr, long> fresh = new(); static readonly Dictionary<IntPtr, RECT> put = new(); static readonly List<IntPtr> side = new(); static IntPtr skip, grip; static RECT from; static bool bare, big, begin; static long calm; static N.WndProc proc;
     readonly Mon mon; readonly float f; readonly List<Group> line = new(); Group now, back; IntPtr cover, shell, thumb; readonly List<IntPtr> asleep = new(); long slept, woken; bool hide, peek, takes; long edge; (Group g, List<Genie.Trip> l)? held;
 
     public static bool On => all.Count > 0;
@@ -34,7 +34,7 @@ sealed class Stage : Surface
         if (On) return;
         if (proc == null) { proc = Route; var c = new N.WNDCLASSEX { cb = Marshal.SizeOf<N.WNDCLASSEX>(), proc = proc, name = "MacLookStage", cursor = N.LoadCursorW(0, 32512) }; N.RegisterClassExW(ref c); }
         foreach (var m in N.Monitors()) { var s = new Stage(m); all.Add(s); s.cover = N.CreateWindowExW(0x8000080, "MacLookStage", "MacLook", 0x80000000, m.R.L, m.R.T, m.R.W, m.R.H, 0, 0, 0, 0); if (!s.Picture()) { App.Log("Stage Manager: no picture of the desktop"); Stop(); return; } N.SetWindowPos(s.cover, 1, 0, 0, 0, 0, 0x53); }
-        covers = all.Select(s => s.cover).ToArray(); foreach (var s in all) { s.Kick("off", 1); s.Put(true); } Claim(); Low(); Mission.Peek(true);
+        covers = all.Select(s => s.cover).ToArray(); foreach (var s in all) { s.Kick("off", 1); s.Put(true); } Claim(); Low(); Mission.Peek(true); begin = true;
         Listen(true); App.Every("strip", 40, () => { foreach (var s in all) s.Edge(); });
     }
     public static void Stop()
@@ -93,6 +93,7 @@ sealed class Stage : Surface
                 var g = s.line.Find(Same); if (g == null) { g = new(); if (h == front) { Leave(s, s.now); s.now = g; } else Leave(s, g); } else if (h != front && !gone.Contains(g)) gone.Add(g); g.Wins.Insert(0, h); // the one in front is looked at below
             }
         foreach (var s in all) if (s.line.Find(g => g.Wins.Contains(front)) is { } g) { var old = s.now; s.line.Remove(g); gone.Remove(g); s.now = g; Leave(s, old); g.Wins.Remove(front); g.Wins.Insert(0, front); if (old != null) fly.AddRange(s.Trips(g, 0, true, true)); } // Windows itself has brought it to the front
+        if (begin && fresh.Count == 0 && all.Any(s => s.Groups.Any())) { begin = false; foreach (var s in all) if (s.now == null && s.line.Count > 0) { s.now = s.line[0]; s.line.RemoveAt(0); gone.Remove(s.now); } } // it has just been turned on, and the window in front stays there on every screen
         foreach (var s in all) if (s.now is { } g) { var o = g.Wins.OrderBy(h => open.IndexOf(h)).ToList(); g.Wins.Clear(); g.Wins.AddRange(o); foreach (var h in o) s.Mark(h); }
         if (gone.Count > 0) { var l = new List<Genie.Trip>(); foreach (var g in Enumerable.Reverse(gone)) { var s = all.Find(s => s.line.Contains(g)); if (g.Wins.Any(h => open.IndexOf(h) < under)) { l.AddRange(s.Trips(g, s.line.IndexOf(g), false)); g.Away = true; } } fly.InsertRange(0, l); }
         foreach (var s in all) s.Aim(); if (gone.Count > 0 || fly.Count > 0) Go(fly); else Order(); Wake();
