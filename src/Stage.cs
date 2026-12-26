@@ -35,7 +35,7 @@ sealed class Stage : Surface
         if (proc == null) { proc = Route; var c = new N.WNDCLASSEX { cb = Marshal.SizeOf<N.WNDCLASSEX>(), proc = proc, name = "MacLookStage", cursor = N.LoadCursorW(0, 32512) }; N.RegisterClassExW(ref c); }
         foreach (var m in N.Monitors()) { var s = new Stage(m); all.Add(s); s.cover = N.CreateWindowExW(0x8000080, "MacLookStage", "MacLook", 0x80000000, m.R.L, m.R.T, m.R.W, m.R.H, 0, 0, 0, 0); if (!s.Picture()) { App.Log("Stage Manager: no picture of the desktop"); Stop(); return; } N.SetWindowPos(s.cover, 1, 0, 0, 0, 0, 0x53); }
         covers = all.Select(s => s.cover).ToArray(); foreach (var s in all) { s.Kick("off", 1); s.Put(true); } Claim(); Low(); Mission.Peek(true);
-         Listen(true); App.Every("strip", 40, () => { foreach (var s in all) s.Edge(); });
+        Listen(true); App.Every("strip", 40, () => { foreach (var s in all) s.Edge(); });
     }
     public static void Stop()
     {
