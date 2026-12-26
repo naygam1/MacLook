@@ -22,7 +22,7 @@ sealed class Shot : Surface
     public static void Clear(Action then) { Pop.Cur?.Close(); int n = 0; App.Every("shot", 30, () => { n = All.Any(s => s is Pop) ? 0 : n + 1; if (n < 2) return; App.Stop("shot"); then(); }); }
 
     public static void Start() { if (all.Count == 0 && !Mission.On) Clear(() => { foreach (var m in N.Monitors()) all.Add(new Shot(m)); foreach (var s in all) s.Show(true); HotKeys.Put(10, true, 0, 27, End); }); }
-    static void End() { HotKeys.Put(10, false, 0, 27, null); foreach (var s in all) s.Destroy(); all.Clear(); App.After("tidy", 2000, GC.Collect); }
+    static void End() { HotKeys.Put(10, false, 0, 27, null); foreach (var s in all) s.Destroy(); all.Clear(); App.After("tidy", 2000, Names.Sweep); }
 
     protected override IntPtr? Message(uint m, IntPtr w, IntPtr l) { if (m != 0x20) return base.Message(m, w, l); Dock.SetCursor(N.LoadCursorW(0, 32515)); return 1; }
     protected override void Draw()

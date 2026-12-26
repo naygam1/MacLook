@@ -99,10 +99,11 @@ static class Player
     }
     static async void Do(Func<GlobalSystemMediaTransportControlsSession, Task> f) { try { if (all?.GetCurrentSession() is { } s) await f(s); } catch (Exception e) { App.Log("player: " + e.Message); } Look(); }
     public static void Toggle() => Do(async s => await s.TryTogglePlayPauseAsync()); public static void Next() { if (Right == 1) Do(async s => await s.TrySkipNextAsync()); else Jump(10); } public static void Previous() { if (Left == 1) Do(async s => await s.TrySkipPreviousAsync()); else Jump(-10); }
-    static TimeSpan aim; static long aimed; // a player needs a moment until it says where it is now
+    static TimeSpan aim; static long aimed; static bool jumping; // a player needs a moment until it says where it is now
     static void Jump(int by) => Do(async s =>
     {
         var t = s.GetTimelineProperties(); var p = s.GetPlaybackInfo(); long now = Environment.TickCount64; var end = t.MaxSeekTime > t.MinSeekTime ? t.MaxSeekTime : t.EndTime; var at = (now - aimed < 900 ? aim : t.Position + (On ? (DateTimeOffset.Now - t.LastUpdatedTime) * (p.PlaybackRate ?? 1) : default)) + TimeSpan.FromSeconds(by);
-        aimed = now; aim = at < t.MinSeekTime ? t.MinSeekTime : at > end ? end : at; await s.TryChangePlaybackPositionAsync(aim.Ticks);
+        aimed = now; aim = at < t.MinSeekTime ? t.MinSeekTime : at > end ? end : at; if (jumping) return; jumping = true;
+        try { TimeSpan to; do { to = aim; await s.TryChangePlaybackPositionAsync(to.Ticks); } while (to != aim); } finally { jumping = false; } // one at a time: Windows does not keep them in order
     });
 }

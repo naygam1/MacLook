@@ -20,14 +20,27 @@ sealed class Art
         var key = size + string.Join("|", from); if (all.TryGetValue(key, out var a)) return a; all[key] = a = new Art();
         Task.Run(async () =>
         {
-            await gate.WaitAsync(); try { foreach (var f in from) { if (string.IsNullOrEmpty(f)) continue; try { if (Load(f, size, out int w, out int h) is { } src && a.Take(src, w, h, Path.GetFileName(f).StartsWith("Trash"))) break; } catch (Exception e) { App.Log(f + " " + e.Message); } } } finally { gate.Release(); }
+            await gate.WaitAsync(); try { foreach (var f in from) { if (string.IsNullOrEmpty(f)) continue; try { if (Load(f, size, out int w, out int h) is { } src && a.Take(src, w, h, Path.GetFileName(f).StartsWith("Trash"))) { a.Fit(); break; } } catch (Exception e) { App.Log(f + " " + e.Message); } } } finally { gate.Release(); }
             if (a.px != null) App.Post(a.Upload);
         });
         return a;
     }
     public static void Forget(string name) { foreach (var k in all.Keys.Where(k => k.Contains(@"\" + name + ".png")).ToList()) all.Remove(k); }
-    public static Art From(Stream s) { var a = new Art(); using var b = new Bitmap(s); a.Kind = 1; a.px = Middle(b, out a.n); return a; }
-    public void Upload() { if (px == null) return; Pic = G.Picture(px, n, n); if (mask != null) Mask = G.Picture(mask, n, n, Format.R8_UNorm); px = null; mask = null; foreach (var s in Surface.All) s.Dirty = true; App.After("sweep", 3000, Names.Sweep); }
+    public static Art From(Stream s) { var a = new Art(); using var b = new Bitmap(s); a.Kind = 1; a.px = Middle(b, out a.n); a.Fit(); return a; }
+    /// Halves a picture that is much larger than it is ever shown, which is 150 points in a dock at its largest.
+    void Fit()
+    {
+        const uint M = 0xFF00FF; float most = 300 * N.Monitors().Select(m => m.Z).DefaultIfEmpty(1).Max(); while (n >= most)
+        {
+            int h = n / 2; var p = new uint[h * h]; var q = mask == null ? null : new byte[h * h];
+            for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < h; x++, i++)
+            {
+                int o = 2 * (y * n + x); uint a = px[o], b = px[o + 1], c = px[o + n], d = px[o + n + 1]; p[i] = ((a & M) + (b & M) + (c & M) + (d & M) + 0x20002 >> 2 & M) | ((a >> 8 & M) + (b >> 8 & M) + (c >> 8 & M) + (d >> 8 & M) + 0x20002 >> 2 & M) << 8; if (q != null) q[i] = (byte)(mask[o] + mask[o + 1] + mask[o + n] + mask[o + n + 1] + 2 >> 2);
+            }
+            px = p; mask = q; n = h;
+        }
+    }
+    public void Upload() { if (px == null) return; Pic = G.Picture(px, n, n); if (mask != null) Mask = G.Picture(mask, n, n, Format.R8_UNorm); px = null; mask = null; foreach (var s in Surface.All) s.Dirty = true; App.After("tidy", 3000, Names.Sweep); }
     public void Free() { Pic?.Dispose(); Mask?.Dispose(); Pic = Mask = null; }
 
     static unsafe uint[] Pixels(Bitmap b, Rectangle r)
