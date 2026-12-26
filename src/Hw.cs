@@ -81,14 +81,16 @@ static class Hw
 /// What is playing right now, from whichever app plays it.
 static class Player
 {
-    public static string Title = "", By = ""; public static bool On, Any; public static Art Cover; static GlobalSystemMediaTransportControlsSessionManager all; static string shown = ""; static bool busy;
+    public static string Title = "", By = ""; public static bool On, Any, Can; public static Art Cover;
+    /// What the buttons beside "play" do: 1 = another piece, 2 = ten seconds back or on, as with a video, 0 = nothing; then they are grey.
+    public static int Left, Right; static GlobalSystemMediaTransportControlsSessionManager all; static string shown = ""; static bool busy;
     public static async void Look()
     {
         if (busy) return; busy = true;
         try
         {
-            all ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); var s = all.GetCurrentSession(); var i = s == null ? null : await s.TryGetMediaPropertiesAsync(); bool on = s?.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing, any = !string.IsNullOrEmpty(i?.Title);
-            var key = i?.Title + "\n" + i?.Artist; if (key == shown && on == On && any == Any) return; On = on; Any = any; Title = i?.Title ?? ""; By = i?.Artist ?? "";
+            all ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); var s = all.GetCurrentSession(); var i = s == null ? null : await s.TryGetMediaPropertiesAsync(); var p = s?.GetPlaybackInfo(); var c = p?.Controls; bool on = p?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing, any = c != null && !string.IsNullOrEmpty(i?.Title), can = any && (c.IsPlayPauseToggleEnabled || c.IsPlayEnabled || c.IsPauseEnabled); int jump = any && c.IsPlaybackPositionEnabled ? 2 : 0, left = any && c.IsPreviousEnabled ? 1 : jump, right = any && c.IsNextEnabled ? 1 : jump;
+            var key = i?.Title + "\n" + i?.Artist; if (key == shown && (on, any, can, left, right) == (On, Any, Can, Left, Right)) return; (On, Any, Can, Left, Right) = (on, any, can, left, right); Title = i?.Title ?? ""; By = i?.Artist ?? "";
             if (key != shown) { shown = key; var old = Cover; Cover = null; if (i?.Thumbnail != null) { using var from = await i.Thumbnail.OpenReadAsync(); var mem = new MemoryStream(); await from.AsStreamForRead().CopyToAsync(mem); mem.Position = 0; Cover = Art.From(mem); Cover.Upload(); } old?.Free(); }
             if (Pop.Cur != null) Pop.Cur.Dirty = true;
         }
@@ -96,5 +98,12 @@ static class Player
         finally { busy = false; }
     }
     static async void Do(Func<GlobalSystemMediaTransportControlsSession, Task> f) { try { if (all?.GetCurrentSession() is { } s) await f(s); } catch (Exception e) { App.Log("player: " + e.Message); } Look(); }
-    public static void Toggle() => Do(async s => await s.TryTogglePlayPauseAsync()); public static void Next() => Do(async s => await s.TrySkipNextAsync()); public static void Previous() => Do(async s => await s.TrySkipPreviousAsync());
+    public static void Toggle() => Do(async s => await s.TryTogglePlayPauseAsync()); public static void Next() { if (Right == 1) Do(async s => await s.TrySkipNextAsync()); else Jump(10); } public static void Previous() { if (Left == 1) Do(async s => await s.TrySkipPreviousAsync()); else Jump(-10); }
+    static TimeSpan aim; static long aimed; static bool jumping; // a player needs a moment until it says where it is now
+    static void Jump(int by) => Do(async s =>
+    {
+        var t = s.GetTimelineProperties(); var p = s.GetPlaybackInfo(); long now = Environment.TickCount64; var end = t.MaxSeekTime > t.MinSeekTime ? t.MaxSeekTime : t.EndTime; var at = (now - aimed < 900 ? aim : t.Position + (On ? (DateTimeOffset.Now - t.LastUpdatedTime) * (p.PlaybackRate ?? 1) : default)) + TimeSpan.FromSeconds(by);
+        aimed = now; aim = at < t.MinSeekTime ? t.MinSeekTime : at > end ? end : at; if (jumping) return; jumping = true;
+        try { TimeSpan to; do { to = aim; await s.TryChangePlaybackPositionAsync(to.Ticks); } while (to != aim); } finally { jumping = false; } // one at a time: Windows does not keep them in order
+    });
 }

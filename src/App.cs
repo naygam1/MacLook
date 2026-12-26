@@ -15,7 +15,7 @@ sealed class Set
     // look
     public bool AutoDark; public float Glass = .28f; public uint Accent = 0x007AFF; public IconLook Icons = new(0); public float IconRound = .225f; public Dictionary<string, IconLook> Own = new();
     // dock
-    public float DockSize = 48, DockGap = .28f, DockMag = 78, DockEdge = 5, DockRound = .36f; public bool Magnify = true, DockHide, Genie = true, Jump = true, Dots = true, Labels = true, ShowTrash = true, ShowApps = true; public int Side; public uint DockTint;
+    public float DockSize = 48, DockGap = .28f, DockMag = 78, DockEdge = 5, DockRound = .36f; public bool Magnify = true, DockHide, Genie = true, Jump = true, Dots = true, Labels = true, ShowTrash = true, ShowApps = true; public int Side; public uint DockTint; public HashSet<string> Alone = new(); // programs that never have more than one window
     // bar
     public float BarSize = 30; public int BarBack = 1; public bool BarHide, Titles = true, AllTray, Lang = true, Search = true, Center = true, Weekday = true, Date = true, H24, Seconds;
     // control center
@@ -162,7 +162,7 @@ static class Shell
         mons = N.Monitors(); _ = new Genie(new RECT { L = mons.Min(m => m.R.L), T = mons.Min(m => m.R.T), R = mons.Max(m => m.R.R), B = mons.Max(m => m.R.B) }); // before the dock, so it is drawn before it
         Build(); foreach (var m in mons) _ = new Lights(m); Lids.Start(); Board.Load(); Board.Build(); if (Set.I.Stage) Stage.Start(); hook = (_, _, h, _, _, _, _) => { try { Focus(h); } catch (Exception e) { App.Log(e); } }; // Windows calls this directly, so an error in here would end the program
         N.SetWinEventHook(3, 3, 0, hook, 0, 0, 2); Focus(N.GetForegroundWindow()); if (!App.Trial) Tray.Start();
-        HotKeys.Update(); MacLook.Corners.Update(); App.Every("tick", 400, Tick); App.Every("search", 100, () => { if (!gaming) Desk.Search(); }); App.After("genie", 2500, Genie.Practice); App.After("apps", 8000, Catalog.Load); if (Set.I.Display) App.After("lamps", 5000, Lamp.Find); App.After("pics", 12000, () => { foreach (var e in Catalog.All) _ = e.Pic; }); // so the Apps window opens complete
+        HotKeys.Update(); MacLook.Corners.Update(); App.Every("tick", 400, Tick); App.Every("search", 100, () => { if (!gaming) Desk.Search(); }); App.After("genie", 2500, Genie.Practice); App.After("apps", 8000, Catalog.Load); if (Set.I.Display) App.After("lamps", 5000, Lamp.Find);
     }
     /// Makes the dock and the bars; also after the settings moved them to another place.
     public static void Build()

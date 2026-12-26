@@ -18,13 +18,13 @@ static class Names
 
     public static void Load()
     {
-        App.Stop("files"); App.Stop("sweep"); if (busy || all.Length > 0 && Environment.TickCount64 - at < 15_000) return; busy = true;
-        new Thread(() => { try { Scan(all.Length == 0 ? Take : null, Take); } catch (Exception e) { App.Log(e); } App.Post(() => { busy = false; if (Pop.Cur?.Id != "search") App.After("sweep", 500, Sweep); }); }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+        App.Stop("files"); App.Stop("tidy"); if (busy || all.Length > 0 && Environment.TickCount64 - at < 15_000) return; busy = true;
+        new Thread(() => { try { Scan(all.Length == 0 ? Take : null, Take); } catch (Exception e) { App.Log(e); } App.Post(() => { busy = false; if (Pop.Cur?.Id != "search") App.After("tidy", 500, Sweep); }); }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
     }
     static void Take(One[] l) => App.Post(() => { all = l; at = Environment.TickCount64; (Pop.Cur as AppsPanel)?.Again(); });
-    public static void Leave() { asked++; foreach (var t in pics.Values) t?.Dispose(); pics.Clear(); App.After("files", 600_000, () => { all = []; Sweep(); }); App.After("sweep", 3000, Sweep); }
+    public static void Leave() { asked++; foreach (var t in pics.Values) t?.Dispose(); pics.Clear(); App.After("files", 600_000, () => { all = []; Sweep(); }); App.After("tidy", 3000, Sweep); }
     /// .NET would keep hundreds of MB of leftovers from the reading.
-    static void Sweep() => Task.Run(() => GC.Collect(2, GCCollectionMode.Aggressive, true, true));
+    public static void Sweep() => Task.Run(() => GC.Collect(2, GCCollectionMode.Aggressive, true, true));
 
     /// each = called with what is there so far after every drive, so the first search does not have to wait for all of them.
     public static void Scan(Action<One[]> each, Action<One[]> done)

@@ -66,7 +66,7 @@ abstract unsafe partial class Surface
     protected Surface(Mon m, float x, float y, float w, float h, bool glass, bool quiet = true, bool app = false, string title = "MacLook", bool low = false)
     {
         Z = m.Z; X = m.R.L; Y = m.R.T; X = SX(x); Y = SY(y); W = w; H = h; PW = (int)MathF.Round(w * Z); PH = (int)MathF.Round(h * Z); this.quiet = quiet; Low = low; if (glass) Scene = new Scene();
-        if (App.Shots) { var t = G.Target(PW, PH); Back = t.T; Rtv = t.R; }
+        if (App.Shots) { var t = G.Target(PW, PH); Back = t.T; Rtv = t.R; t.S.Dispose(); }
         else
         {
             if (!made) { made = true; proc = Route; var c = new N.WNDCLASSEX { cb = Marshal.SizeOf<N.WNDCLASSEX>(), proc = proc, name = "MacLookWindow", cursor = N.LoadCursorW(0, 32512) }; N.RegisterClassExW(ref c); }

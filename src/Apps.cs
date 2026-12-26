@@ -114,7 +114,7 @@ sealed class AppsPanel : Pop
         for (int i = 0; i < hits.Count; i++)
         {
             float cx = left + i % Cols * CellW, cy = top + 4 + i / Cols * CellH - s; if (cy > top + gh || cy < top - CellH) continue; var e = hits[i]; bool over = Over(cx, cy, CellW, CellH) && MY > top && MY < top + gh; if (mouse && over) sel = i; float o = Ease("g" + e.Path, sel == i, .14f), p = Ease("p" + e.Path, Active == "a" + i && over, .12f);
-            if (o > .01f) G.Box(cx + 3, cy, CellW - 6, CellH - 4, 16, Look.Fill(.9f * o)); G.Icon(e.Pic, cx + (CellW - 60) / 2f, cy + 9, 60, Set.I.IconRound, Set.Of(e.Name), p); G.Text(e.Name, cx + CellW / 2f, cy + 83, 11.5f, Look.Ink, 500, 0, CellW - 14); if (Click("a" + i, cx, cy, CellW, CellH) && over) Go(e); if (RUp && over) More(e);
+            if (o > .01f) G.Box(cx + 3, cy, CellW - 6, CellH - 4, 16, Look.Fill(.9f * o)); G.Icon(e.Pic, cx + (CellW - 60) / 2f, cy + 9, 60, Set.I.IconRound, Set.Of(e.Name), p, Ease("pic" + e.Path, e.Pic.Pic != null, .24f)); G.Text(e.Name, cx + CellW / 2f, cy + 83, 11.5f, Look.Ink, 500, 0, CellW - 14); if (Click("a" + i, cx, cy, CellW, CellH) && over) Go(e); if (RUp && over) More(e);
         }
         G.Clip(null); if (most > 0) { float bh = Math.Max(30, gh * gh / (gh + most)); G.Box(x + w - 9, top + (gh - bh) * s / most, 4, bh, 2, Look.Soft.At(.35f)); } if (hits.Count == 0) G.Text("Looking for your apps…", x + w / 2, y + h / 2, 14, Look.Soft, 400, 0);
     }

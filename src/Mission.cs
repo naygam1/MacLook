@@ -47,7 +47,7 @@ sealed class Mission : Surface
         leaving = true; HotKeys.Put(9, false, 0, 27, null);
     }
     /// Gone at once.
-    public static void End() { if (!On) return; App.Stop("mission"); HotKeys.Put(9, false, 0, 27, null); foreach (var m in all.ToArray()) m.Destroy(); all.Clear(); ready = false; Desk.Extra = []; Peek(Stage.On); if (App.Shots) return; App.After("stage", 60, Stage.Sync); Lights.Follow(); Desk.Search(); App.After("tidy", 2000, GC.Collect); }
+    public static void End() { if (!On) return; App.Stop("mission"); HotKeys.Put(9, false, 0, 27, null); foreach (var m in all.ToArray()) m.Destroy(); all.Clear(); ready = false; Desk.Extra = []; Peek(Stage.On); if (App.Shots) return; App.After("stage", 60, Stage.Sync); Lights.Follow(); Desk.Search(); App.After("tidy", 2000, Names.Sweep); }
     public override void Destroy() { base.Destroy(); desk.Dispose(); foreach (var c in cards) c.Pic?.Dispose(); foreach (var w in widgets) w.pic.Dispose(); }
     /// New pictures have come in.
     public static void Wake() { if (Shown) foreach (var m in all) m.Dirty = true; }
