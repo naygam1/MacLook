@@ -18,7 +18,7 @@ sealed class Mission : Surface
     /// Opens or closes it. app = only the windows of this app.
     public static void Toggle(Item app = null)
     {
-        if (On) { Leave(); return; } if (Shell.Gaming) return; Pop.Down(); Genie.Land(); leaving = ready = false; one = app != null; var open = N.Windows().Where(w => !N.IsIconic(w.H)).Reverse().ToList(); Desk.Extra = open.Select(w => w.H).ToList(); Peek(true); foreach (var m in N.Monitors()) all.Add(new Mission(m));
+        if (On) { Leave(); return; } if (Shell.Gaming) return; if (Stage.Up()) { App.After("mission", 250, () => Toggle(app)); return; } Pop.Down(); Genie.Land(); leaving = ready = false; one = app != null; var open = N.Windows().Where(w => !N.IsIconic(w.H)).Reverse().ToList(); Desk.Extra = open.Select(w => w.H).ToList(); Peek(true); foreach (var m in N.Monitors()) all.Add(new Mission(m));
         void Add(Card c, RECT r) { long Share(Mission m) => Math.Max(0, Math.Min(m.mon.R.R, r.R) - Math.Max(m.mon.R.L, r.L)) * (long)Math.Max(0, Math.Min(m.mon.R.B, r.B) - Math.Max(m.mon.R.T, r.T)); var on = all.MaxBy(Share); c.At = c.To = on.Units(r); on.cards.Add(c); }
         foreach (var w in open) { var i = Dock.Match(w); Add(new Card { H = w.H, Title = w.Title, Icon = i?.Art, Full = N.IsZoomed(w.H), Out = one && i != app }, Stage.Card(w.H) ?? N.Frame(w.H)); }
         if (SettingsWindow.Open is { Visible: true } s) { var r = s.Inner; Add(new Card { H = s.In, Title = "System Settings", Icon = Dock.Apps.FirstOrDefault(a => a.Launch == Dock.SettingsApp)?.Art, Pic = s.Copy(), Out = one && app.Launch != Dock.SettingsApp, Part = new((r.L - s.X) / (float)s.PW, (r.T - s.Y) / (float)s.PH, (r.R - s.X) / (float)s.PW, (r.B - s.Y) / (float)s.PH) }, r); }

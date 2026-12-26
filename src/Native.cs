@@ -33,6 +33,7 @@ static unsafe partial class N
     [DllImport(U)] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
     [DllImport(U)] public static extern IntPtr GetForegroundWindow();
     [DllImport(U)] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport(U)] public static extern bool IsWindowArranged(IntPtr h);
     [DllImport(U)] public static extern bool ShowWindowAsync(IntPtr h, int c);
     [DllImport(U)] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport(U)] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
@@ -142,11 +143,13 @@ static unsafe partial class N
         var l = new List<IntPtr>(); var desk = GetShellWindow(); int above = 999, wait = 999;
         EnumWindows((h, _) =>
         {
-            if (h == desk) above = l.Count; if (h == Stage.Cover) wait = l.Count; if (!IsWindowVisible(h)) return true; long ex = GetWindowLongPtrW(h, -20); if ((ex & 0x80020) == 0x80020 || (ex & 0x40000) == 0 && ((ex & 0x8000080) != 0 || GetWindow(h, 4) != 0)) return true; // the first: see-through for the mouse, like the overlay of a graphics card that lies over the whole screen
+            if (h == desk) above = l.Count; if (wait == 999 && Stage.Covers(h)) wait = l.Count; if (!IsWindowVisible(h)) return true; long ex = GetWindowLongPtrW(h, -20); if ((ex & 0x80020) == 0x80020 || (ex & 0x40000) == 0 && ((ex & 0x8000080) != 0 || GetWindow(h, 4) != 0)) return true; // the first: see-through for the mouse, like the overlay of a graphics card that lies over the whole screen
             if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) return true; GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId || Text(h) == "" || Class(h) is "Progman" or "WorkerW") return true; l.Add(h); return true;
         }, 0);
         Bare = l.Count > above; under = wait; return l;
     }
+    /// The last of the windows that always stay on top. What is put behind it lies in front of all others; a program in the background may do that, but not simply ask for the top.
+    public static IntPtr Top() { IntPtr last = 0; EnumWindows((h, _) => { if ((GetWindowLongPtrW(h, -20) & 8) != 0) last = h; return true; }, 0); return last; }
     public static List<Win> Windows() => Handles().Select(Describe).ToList();
 
     public static bool TrashFull() { var i = new SHQUERYRBINFO { cb = sizeof(SHQUERYRBINFO) }; return SHQueryRecycleBinW(null, ref i) == 0 && i.items > 0; }

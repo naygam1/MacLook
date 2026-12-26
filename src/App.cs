@@ -172,9 +172,10 @@ static class Shell
     }
     public static void Claim() { Dock.Claim(); foreach (var b in Bars) b.Claim(); Stage.Claim(); Board.Place(); }
 
+    static IntPtr seen;
     static void Focus(IntPtr h)
     {
-        if (h == 0) return; N.GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId) return; if (Mission.Shown) Mission.Leave(h);
+        if (h == 0) return; if (h != seen) App.Log($"~ focus {N.Class(h)} {N.Text(h)}"); seen = h; N.GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId) return; if (Mission.Shown) Mission.Leave(h);
         if (Pop.Cur is { } open) { N.GetWindowThreadProcessId(N.GetForegroundWindow(), out uint now); if (now != Environment.ProcessId && !(open is Gallery && N.Class(h) is "Progman" or "WorkerW")) open.Close(); } // normally it closes itself when it loses the keyboard
         var c = N.Class(h); if (c is "Shell_TrayWnd" or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "TopLevelWindowForOverflowXamlIsland" or "ForegroundStaging") return;
         Front = c is "Progman" or "WorkerW" ? null : N.Describe(h); foreach (var b in Bars) b.Front(); Fullscreen(); Lights.Aim(); HotKeys.Update(); if (!gaming) Desk.Search();
@@ -209,7 +210,7 @@ static class Shell
     public static string Screens(List<Mon> l) => string.Join(", ", l.Select(m => $"{m.R.W}x{m.R.H} at {m.R.L},{m.R.T} {m.Z * 100:0} %"));
     static void Tick()
     {
-        Taskbar.Keep(); Fullscreen(); if (gaming) return; foreach (var b in Bars) b.Tick(); Lights.Aim(); Board.Tick(); if (++tick % 5 != 0) return;
+        Taskbar.Keep(); if (N.GetForegroundWindow() is var h && h != seen) Focus(h); Fullscreen(); if (gaming) return; foreach (var b in Bars) b.Tick(); Lights.Aim(); Board.Tick(); if (++tick % 5 != 0) return;
         Dock.Refresh(); Genie.Tidy(); bool dark = Hw.Dark; if (Set.I.AutoDark) { if (dark != Night) Hw.Dark = dark = Night; } if (dark != Look.Dark) { Look.Dark = dark; Set.Changed(); }
         var now = N.Monitors(); if (!now.Select(m => (m.R, m.Z)).SequenceEqual(screens)) { if (Screens(now) is var seen && seen == other) App.Restart("other screens: " + seen); other = seen; return; } // a screen was added, removed or resized, and not just for a moment, as when a game starts
         other = null;

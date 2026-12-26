@@ -5,7 +5,7 @@ Add-Type -TypeDefinition @'
 using System; using System.Text; using System.Diagnostics; using System.Threading; using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class S {
   public delegate bool E(IntPtr h, IntPtr l); [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, X, B; } [StructLayout(LayoutKind.Sequential)] public struct P { public int X, Y; }
-  [DllImport("user32.dll")] static extern bool EnumWindows(E e, IntPtr l); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern bool EnumWindows(E e, IntPtr l); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern IntPtr GetShellWindow(); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(P p); [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e); [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
@@ -18,7 +18,7 @@ public static class S {
   [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] static extern long GetWindowLongPtrW(IntPtr h, int i);
   public static bool Put2(IntPtr h, IntPtr after, uint f) { return SetWindowPos(h, after, 0, 0, 0, 0, f); } public static void RightClick(int x, int y) { SetCursorPos(x, y); Thread.Sleep(120); mouse_event(8, 0, 0, 0, IntPtr.Zero); Thread.Sleep(40); mouse_event(16, 0, 0, 0, IntPtr.Zero); }
   public static bool Put(IntPtr h, IntPtr after) { return SetWindowPos(h, after, 0, 0, 0, 0, 0x13); } public static IntPtr LastTop() { var last = IntPtr.Zero; EnumWindows((h, _) => { if (IsWindowVisible(h) && (GetWindowLongPtrW(h, -20) & 8) != 0) last = h; return true; }, IntPtr.Zero); return last; }
-  static bool Mine(string t) { foreach (var n in new[] { "Alpha", "Beta", "Gamma", "Delta", "Epsilon" }) if (t.StartsWith(n)) return true; return false; }
+  static bool Mine(string t) { foreach (var n in new[] { "Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta" }) if (t.StartsWith(n)) return true; return false; }
   /// The coloured windows, the cover and the desktop, front to back.
   public static string Order() { var l = new List<string>(); var d = GetShellWindow(); EnumWindows((h, _) => { if (h == d) l.Add("[DESKTOP]"); else if (IsWindowVisible(h)) { var t = Text(h); if (Mine(t)) l.Add(IsIconic(h) ? "(" + t + ")" : t); else if (Class(h) == "MacLookStage") l.Add("[COVER]"); } return true; }, IntPtr.Zero); return string.Join(" > ", l) + "   keyboard: " + (Text(GetForegroundWindow()) + " " + Class(GetForegroundWindow())).Trim(); }
   public static string At(int x, int y) { return Class(WindowFromPoint(new P { X = x, Y = y })); }
@@ -39,10 +39,10 @@ function Say($t) { '{0,7:0.00}  {1,-44} {2}' -f $clock.Elapsed.TotalSeconds, $t,
 function Shot($name, $wait = 1200) { Start-Sleep -Milliseconds $wait; Keep (Grab) $name; Say $name }
 function Film($name, $count = 9) { $t0 = $clock.ElapsedMilliseconds; $l = 1..$count | ForEach-Object { [pscustomobject]@{ t = $clock.ElapsedMilliseconds - $t0; b = Grab } }; $l | ForEach-Object { Keep $_.b "$name-$('{0:0000}' -f $_.t)ms" } }
 function Card($i, $count) { $w = [S]::Work(); [int](($w.T + $w.B) / 2 + ($i - ($count - 1) / 2) * 136) }
-$csc = Get-ChildItem C:\Windows\Microsoft.NET\Framework*\v4*\csc.exe | Select-Object -First 1; foreach ($a in 'Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon') { & $csc /nologo /target:winexe "/out:$Out\$a.exe" "$PSScriptRoot\win.cs" }
+$csc = Get-ChildItem C:\Windows\Microsoft.NET\Framework*\v4*\csc.exe | Select-Object -First 1; foreach ($a in 'Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta') { & $csc /nologo /target:winexe "/out:$Out\$a.exe" "$PSScriptRoot\win.cs" }
 $app = Split-Path (Split-Path (Resolve-Path $Exe)); $path = (Resolve-Path $Exe).Path; Set-Content "$app\settings.json" ('{ "Stage": true, "StageHide": ' + "$([bool]$Hide)".ToLower() + ' }'); (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
 $p = @{}; function Win($name, $say) { $script:p[$name] = Start-Process "$Out\$name.exe" "$name $say" -PassThru; Start-Sleep -Milliseconds 900; $script:p[$name].Refresh() }
-Win 'Delta' '#8e44ad 100 100 700 500 max'; Win 'Alpha' '#c0392b 60 160 900 600 two'; Win 'Beta' '#2980b9 700 300 900 600'; Win 'Gamma' '#27ae60 1200 180 600 460'
+Win 'Delta' '#8e44ad 100 100 700 500 max'; Win 'Alpha' '#c0392b 60 160 900 600 two'; Win 'Beta' '#2980b9 700 300 900 600 box'; Win 'Gamma' '#27ae60 1200 180 600 460'
 Say 'before'
 if ($Probe) {
   $a = $p['Alpha'].MainWindowHandle; $b = $p['Beta'].MainWindowHandle; $c = $p['Gamma'].MainWindowHandle; $e = $p['Delta'].MainWindowHandle; $d = [S]::GetShellWindow(); $r = [S]::Rect($c); [S]::Click($r.L + 300, $r.T + 200); Start-Sleep -Milliseconds 400; Say 'Gamma clicked'
@@ -62,8 +62,11 @@ if ($Hide) {
   [S]::Move(900, 500); Shot 'hidden'; [S]::Move(1, 520); Film 'edge' 8; Shot 'edge-shown' 500; [S]::Move(900, 700); Shot 'edge-gone' 900
 } else {
   [S]::Click(90, (Card 0 3)); Film 'pick'; Shot 'picked'
-  $f = [S]::Free(); "free spot: $($f.X),$($f.Y)"; [S]::Click($f.X, $f.Y); Film 'desk' 7; Shot 'desktop'; Shot 'desktop-later' 1500
-  [S]::Click(90, (Card 1 4)); Film 'back' 7; Shot 'back-again'
+  $f = [S]::Free(); "free spot: $($f.X),$($f.Y)"; [S]::Click($f.X, $f.Y); Film 'desk' 7; Shot 'desktop'; "at the free spot now: $([S]::At($f.X, $f.Y))"; [S]::Click(38, 40); Shot 'icon' 700
+  [S]::Click(90, (Card 1 4)); Film 'back' 7; Shot 'back-again'; "Delta still full: $([S]::IsZoomed($p['Delta'].MainWindowHandle))"
+  $f = [S]::Free(); [S]::Click($f.X, $f.Y); Start-Sleep -Milliseconds 1500; Say 'desktop again'; Win 'Zeta' '#16a085 620 260 760 520'; Film 'zeta' 5; Shot 'new-on-desktop'; $p['Zeta'].Kill(); Shot 'zeta-closed'
+  [S]::Click(90, (Card 3 4)); Film 'full' 5; Shot 'full-picked'; "Delta full: $([S]::IsZoomed($p['Delta'].MainWindowHandle)) at $([S]::Place($p['Delta'].MainWindowHandle))"
+  [S]::Keys(0x5B, 0x44); Shot 'win-d'; [S]::Click(90, (Card 2 4)); Film 'after-d' 7; Shot 'win-d-picked'; [S]::Keys(0x5B, 0x44); Start-Sleep 1; [S]::Keys(0x5B, 0x44); Film 'd-d' 5; Shot 'win-d-twice'
   $y = Card 0 3; [S]::Move(90, $y); Start-Sleep -Milliseconds 150; [S]::Down(); [S]::Slide(90, $y, 1000, 560, 500); Film 'drag' 2; [S]::Up(); Film 'join' 6; Shot 'joined'
   $h = [S]::GetForegroundWindow(); $r = [S]::Rect($h); "in front: $([S]::Text($h)) at $([S]::Place($h))"; [S]::Move($r.L + 200, $r.T + 14); Start-Sleep -Milliseconds 150; [S]::Down(); [S]::Slide(($r.L + 200), ($r.T + 14), 90, 540, 600); Film 'pull' 2; [S]::Up(); Film 'leave' 6; Shot 'left'; Start-Sleep 2; Say '  2 s later'; "its real place now: $([S]::Place($h))"
   [S]::Keys(0x11, 0x26); Film 'mission' 5; Shot 'mission-open'; [S]::Keys(0x1B); Film 'mission-shut' 5; Shot 'mission-gone'
