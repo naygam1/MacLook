@@ -5,8 +5,8 @@ namespace MacLook;
 /// The control center: only things that really work on this PC.
 sealed class Center : Pop
 {
-    const int Pad = 40, Wd = 312, Gap = 10, Max = 620; readonly Mon mon; float vol; bool dark, mic, micOff, list; bool? quiet; string speaker = ""; List<(string id, string name, bool on)> outs = new(); long held;
-    public Center(Mon m) : base("center", m, m.Wd - Wd - 10 - Pad, Set.I.BarSize + 6 - Pad, Wd + 2 * Pad, Max + 2 * Pad) { mon = m; Read(); App.Every("center", 500, Read); }
+    const int Pad = 40, Wd = 312, Gap = 10; readonly Mon mon; float vol; bool dark, mic, micOff, list; bool? quiet; string speaker = ""; List<(string id, string name, bool on)> outs = new(); long held;
+    public Center(Mon m) : base("center", m, m.Wd - Wd - 10 - Pad, Set.I.BarSize + 6 - Pad, Wd + 2 * Pad, Math.Min(780, m.Hg - 160) + 2 * Pad) { mon = m; if (Set.I.Display && !App.Shots) Lamp.Find(); Read(); App.Every("center", 500, Read); }
     public override void Destroy() { App.Stop("center"); base.Destroy(); }
     protected override float OpenTime => .42f; protected override float OpenDamp => .80f;
     void Read()
@@ -31,7 +31,7 @@ sealed class Center : Pop
         if (o.Media) { From(n++, right, Pad); Media(small.Count == 0 ? x : x + half + Gap, y, small.Count == 0 ? Wd : half, tall); }
         if (tall > 0) y += tall + Gap; small.Clear(); if (o.Screenshot) small.Add(("camera_viewfinder", "Screenshot", "", false, Look.Accent, Shot.Start)); if (o.Recording) small.Add((Film.On ? "stop_fill" : "smallcircle_fill_circle", Film.On ? "Stop" : "Record", Film.On ? Film.Time : "", Film.On, Look.C(0xFF3B30), () => Film.Toggle(mon)));
         int round = quiet == null ? 0 : small.Count; if (quiet is { } q) small.Add(("moon_fill", "Focus", q ? "On" : "Off", q, Look.C(0x5E5CE6), () => { quiet = !q; Hw.Quiet = !q; })); float bx = x; for (int i = 0; i < small.Count; i++) { var t = small[i]; float w = i < round ? 50 : (Pad + Wd - bx - (small.Count - 1 - i) * Gap) / (small.Count - i); From(n++, right, Pad); if (Tile("r" + i, bx, y, w, 50, t.icon, t.name, t.say, t.on, t.c)) { t.act(); Dirty = true; } bx += w + Gap; }
-        if (small.Count > 0) y += 50 + Gap; if (o.Sound) { From(n++, right, Pad); y += Sound(x, y) + Gap; } From(n++, right, Pad); if (Pill("edit", "Edit Controls", Pad + Wd / 2f, y)) { Close(); App.Post(() => SettingsWindow.Toggle(mon, 7, true)); } y += 30 + Gap;
+        if (small.Count > 0) y += 50 + Gap; if (o.Display) foreach (var l in Lamp.All.OrderBy(l => l.H != mon.H).ThenBy(l => l.R.L).ToList()) { From(n++, right, Pad); y += Light(l, x, y) + Gap; } if (o.Sound) { From(n++, right, Pad); y += Sound(x, y) + Gap; } From(n++, right, Pad); if (Pill("edit", "Edit Controls", Pad + Wd / 2f, y)) { Close(); App.Post(() => SettingsWindow.Toggle(mon, 7, true)); } y += 30 + Gap;
         Zone(Pad, Pad, Pad + Wd, (int)Math.Max(Pad + 10, y - Gap)); G.Zoom(1, 0, 0);
     }
     bool Tile(string id, float x, float y, float w, float h, string icon, string name, string say, bool on, Color4 c)
@@ -47,6 +47,13 @@ sealed class Center : Pop
     }
     void Key(string id, string icon, float x, float y, float size, Action act) { bool on = Player.Any; if (Click(id, x - 18, y - 18, 36, 36) && on) act(); float p = Ease(id, Active == id && on, .12f); if (p > .01f) G.Dot(x, y, 18, Look.Fill(1.3f * p)); G.Sym(icon, x, y, size * (1 - .1f * p), Look.Ink.At(on ? Look.Ink.A : .3f)); }
 
+    /// The brightness of one monitor, and which one it is if there are more.
+    float Light(Lamp l, float x, float y)
+    {
+        RECT a = mon.R, b = l.R; string where = App.Shots || N.Monitors().Count < 2 ? "" : l.H == mon.H ? "This screen" : b.R <= a.L ? "Left screen" : b.L >= a.R ? "Right screen" : b.B <= a.T ? "Upper screen" : "Lower screen";
+        G.Glass(x, y, Wd, 66, 25, Look.Panel); G.Text("Display", x + 17, y + 19, 12.5f, Look.Ink, 600); G.Text(where, x + 70, y + 19, 12, Look.Soft); G.Sym("sun_min_fill", x + 25, y + 45, 17, Look.Ink); G.Sym("sun_max_fill", x + Wd - 25, y + 45, 19, Look.Ink);
+        float v = l.V; if (Slider("light" + l.H, x + 44, y + 45, Wd - 88, ref v, Look.Dark ? Look.Gray(.96f) : null)) l.Turn(v); return 66;
+    }
     float Sound(float x, float y)
     {
         bool pick = Set.I.Speakers && outs.Count > 1; float open = pick ? Ease("list", list ? 1 : 0, .34f, .9f) : 0, h = 66 + open * (outs.Count * 34 + 12); G.Glass(x, y, Wd, h, 25, Look.Panel); G.Text("Sound", x + 17, y + 19, 12.5f, Look.Ink, 600); if (speaker != "" && pick) G.Text(speaker, x + 62, y + 19, 12, Look.Soft, 400, -1, Wd - 80);

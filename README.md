@@ -13,7 +13,7 @@ center and a search that finds everything. One small program, and when you turn 
 - **Mission Control:** Ctrl and ↑ shows all open windows side by side, Ctrl and ↓ those of the app in front. No arrow keys? Choose your own keys in the settings, or use a hot corner.
 - **Stage Manager:** the app you use stands alone in the middle, the others wait at the side as small live pictures. Click one to switch, or drag it in to use both. Turn it on in the control center.
 - **Search:** finds apps, files, settings and actions such as "lock screen".
-- **Control center:** dark mode, music, sound, focus, microphone, screenshots and screen recording with sound.
+- **Control center:** dark mode, music, brightness, sound, focus, microphone, screenshots and screen recording with sound.
 - **Widgets:** clock, calendar, weather, system, music, reminders, photos and more.
 - **Settings:** change the glass, colors, icons, sizes and shortcuts.
 
