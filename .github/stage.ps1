@@ -16,6 +16,7 @@ public static class S {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int n, ref DM m); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsW(ref DM m, uint f);
   public static int Size(int w, int h) { var m = new DM(); m.size = (short)Marshal.SizeOf(typeof(DM)); EnumDisplaySettingsW(null, -1, ref m); m.w = w; m.h = h; m.fields = 0x180000; return ChangeDisplaySettingsW(ref m, 0); }
   [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] static extern long GetWindowLongPtrW(IntPtr h, int i);
+  public static bool Put2(IntPtr h, IntPtr after, uint f) { return SetWindowPos(h, after, 0, 0, 0, 0, f); } public static void RightClick(int x, int y) { SetCursorPos(x, y); Thread.Sleep(120); mouse_event(8, 0, 0, 0, IntPtr.Zero); Thread.Sleep(40); mouse_event(16, 0, 0, 0, IntPtr.Zero); }
   public static bool Put(IntPtr h, IntPtr after) { return SetWindowPos(h, after, 0, 0, 0, 0, 0x13); } public static IntPtr LastTop() { var last = IntPtr.Zero; EnumWindows((h, _) => { if (IsWindowVisible(h) && (GetWindowLongPtrW(h, -20) & 8) != 0) last = h; return true; }, IntPtr.Zero); return last; }
   static bool Mine(string t) { foreach (var n in new[] { "Alpha", "Beta", "Gamma", "Delta", "Epsilon" }) if (t.StartsWith(n)) return true; return false; }
   /// The coloured windows, the cover and the desktop, front to back.
@@ -44,10 +45,16 @@ $p = @{}; function Win($name, $say) { $script:p[$name] = Start-Process "$Out\$na
 Win 'Delta' '#8e44ad 100 100 700 500 max'; Win 'Alpha' '#c0392b 60 160 900 600 two'; Win 'Beta' '#2980b9 700 300 900 600'; Win 'Gamma' '#27ae60 1200 180 600 460'
 Say 'before'
 if ($Probe) {
-  $a = $p['Alpha'].MainWindowHandle; $b = $p['Beta'].MainWindowHandle; $c = $p['Gamma'].MainWindowHandle; $d = [S]::GetShellWindow(); $r = [S]::Rect($c); [S]::Click($r.L + 300, $r.T + 200); Start-Sleep -Milliseconds 400; Say 'Gamma clicked'
-  function Try1($t, $h, $after) { $ok = [S]::Put($h, $after); Start-Sleep -Milliseconds 300; Say "$t ($ok)" }
-  Try1 'Alpha to the top' $a 0; Try1 'Alpha behind the front window' $a $c; Try1 'Beta behind Alpha' $b $a; Try1 'Beta to the bottom' $b 1; Try1 'Beta behind the last topmost one' $b ([S]::LastTop()); Try1 'Beta topmost' $b (-1); Try1 'Beta not topmost' $b (-2)
-  Try1 'Alpha to the bottom' $a 1; Try1 'Alpha under the desktop' $a $d; Try1 'desktop to the top' $d 0; Try1 'desktop behind Gamma' $d $c; Try1 'desktop behind Beta' $d $b; Shot 'desktop-raised' 500; Try1 'desktop to the bottom' $d 1; Try1 'Alpha behind Gamma again' $a $c
+  $a = $p['Alpha'].MainWindowHandle; $b = $p['Beta'].MainWindowHandle; $c = $p['Gamma'].MainWindowHandle; $e = $p['Delta'].MainWindowHandle; $d = [S]::GetShellWindow(); $r = [S]::Rect($c); [S]::Click($r.L + 300, $r.T + 200); Start-Sleep -Milliseconds 400; Say 'Gamma clicked'
+  function Try1($t, $h, $after, $f = 0x13) { $ok = [S]::Put2($h, $after, $f); Start-Sleep -Milliseconds 300; Say "$t ($ok)" }
+  Try1 'desktop to the top, quietly' $d 0 0x413; Shot 'desktop-top' 300; Start-Sleep 3; Say '3 s later'; Try1 'desktop to the bottom' $d 1 0x413
+  Try1 'desktop behind Gamma, quietly' $d $c 0x413; Shot 'desktop-behind-gamma' 300; Start-Sleep 3; Say '3 s later'
+  [S]::Click(1500, 850); Start-Sleep -Milliseconds 500; Say 'desktop clicked'; [S]::Click(38, 40); Start-Sleep -Milliseconds 500; Say 'icon clicked'; Shot 'icon' 200
+  [S]::Click($r.L + 300, $r.T + 200); Start-Sleep -Milliseconds 500; Say 'Gamma clicked'; Try1 'desktop behind Gamma, quietly' $d $c 0x413
+  [S]::Click($r.L + 300, $r.T + 200); Start-Sleep -Milliseconds 500; Say 'Gamma clicked again'; Win 'Epsilon' '#d35400 900 500 500 400'; Say 'new window'; $p['Epsilon'].Kill(); Start-Sleep 1; Say 'new window closed'
+  Try1 'desktop to the top, quietly' $d 0 0x413; [S]::SetForegroundWindow($d); Start-Sleep -Milliseconds 400; Say 'desktop has the keyboard'; [S]::RightClick(1200, 900); Start-Sleep -Milliseconds 900; Shot 'menu' 300; [S]::Keys(0x1B); Start-Sleep -Milliseconds 300; Say 'after the menu'
+  Try1 'desktop to the top, quietly' $d 0 0x413; (New-Object -ComObject Shell.Application).ToggleDesktop(); Start-Sleep 1; Say 'show desktop on'; (New-Object -ComObject Shell.Application).ToggleDesktop(); Start-Sleep 1; Say 'show desktop off'; Try1 'desktop to the bottom' $d 1 0x413
+  (New-Object -ComObject Shell.Application).ToggleDesktop(); foreach ($i in 1..8) { Start-Sleep -Milliseconds 120; Say 'show desktop on' }; (New-Object -ComObject Shell.Application).ToggleDesktop(); foreach ($i in 1..12) { Start-Sleep -Milliseconds 80; Say 'show desktop off' }
   $p.Values | ForEach-Object { if (-not $_.HasExited) { $_.Kill() } }; Remove-Item "$Out\*.exe" -ErrorAction SilentlyContinue; exit 0
 }
 explorer.exe $path; Start-Sleep 6; Shot 'start' 4000; "work area: $([S]::Work().L),$([S]::Work().T) to $([S]::Work().X),$([S]::Work().B); left edge: $([S]::At(90, (Card 0 3)))"
