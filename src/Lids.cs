@@ -109,7 +109,7 @@ static class Lids
         N.GetCursorPos(out var c); if (!moving && Math.Abs(c.X - grip.X) < 5 && Math.Abs(c.Y - grip.Y) < 5) return;
         if (!moving)
         {
-            moving = true; N.GetWindowRect(l.Win, out at); if (N.IsZoomed(l.Win)) { var p = new N.PLACE { cb = 44 }; N.GetWindowPlacement(l.Win, ref p); at.L = grip.X - (int)((long)(grip.X - at.L) * p.free.W / at.W); N.ShowWindowAsync(l.Win, 9); } // a full-size window gets its own size back, under the mouse
+            moving = true; App.Post(() => Stage.Hold(l.Win)); N.GetWindowRect(l.Win, out at); if (N.IsZoomed(l.Win)) { var p = new N.PLACE { cb = 44 }; N.GetWindowPlacement(l.Win, ref p); at.L = grip.X - (int)((long)(grip.X - at.L) * p.free.W / at.W); N.ShowWindowAsync(l.Win, 9); } // a full-size window gets its own size back, under the mouse
         }
         N.SetWindowPos(l.Win, 0, at.L + c.X - grip.X, at.T + c.Y - grip.Y, 0, 0, 0x4015);
     }
