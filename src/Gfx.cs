@@ -252,19 +252,26 @@ static unsafe class G
 
     // ---- text ----
     static readonly Dictionary<(float, int, bool), IDWriteTextFormat> formats = new(); static readonly Dictionary<(string, float, int, float, bool), (IDWriteTextLayout l, float w, float h)> texts = new();
+    static IDWriteTextFormat Style(float size, int weight, bool sym = false) { if (!formats.TryGetValue((size, weight, sym), out var f)) { formats[(size, weight, sym)] = f = dw.CreateTextFormat(sym ? "Framework7 Icons" : "Inter", fonts, (FontWeight)weight, FontStyle.Normal, FontStretch.Normal, size, "en-us"); f.WordWrapping = WordWrapping.NoWrap; } return f; }
     static (IDWriteTextLayout l, float w, float h) Lay(string s, float size, int weight, float max, bool sym = false)
     {
         var key = (s, size, weight, max, sym); if (texts.TryGetValue(key, out var v)) return v; if (texts.Count > 600) { foreach (var o in texts.Values) o.l.Dispose(); texts.Clear(); }
-        if (!formats.TryGetValue((size, weight, sym), out var f)) { formats[(size, weight, sym)] = f = dw.CreateTextFormat(sym ? "Framework7 Icons" : "Inter", fonts, (FontWeight)weight, FontStyle.Normal, FontStretch.Normal, size, "en-us"); f.WordWrapping = WordWrapping.NoWrap; }
-        var l = dw.CreateTextLayout(s, f, max > 0 ? max : 4000, 400); if (max > 0) { using var dots = dw.CreateEllipsisTrimmingSign(f); l.SetTrimming(new Trimming { Granularity = TrimmingGranularity.Character }, dots); } var m = l.Metrics; return texts[key] = (l, m.Width, m.Height);
+        var f = Style(size, weight, sym); var l = dw.CreateTextLayout(s, f, max > 0 ? max : 4000, 400); if (max > 0) { using var dots = dw.CreateEllipsisTrimmingSign(f); l.SetTrimming(new Trimming { Granularity = TrimmingGranularity.Character }, dots); } var m = l.Metrics; return texts[key] = (l, m.Width, m.Height);
     }
     public static float Wide(string s, float size, int weight = 400) => Lay(s, size, weight, 0).w;
+    /// Text that goes on in the next line when w is full. A short first line is the title.
+    public static IDWriteTextLayout Page(string s, float size, float w)
+    {
+        var l = dw.CreateTextLayout(s, Style(size, 400), w, 1e6f); l.WordWrapping = WordWrapping.Wrap; l.SetLineSpacing(LineSpacingMethod.Uniform, size * Spread, size * 1.08f); int first = s.IndexOf('\n') is var n && n < 0 ? s.Length : n; if (first <= 60) l.SetFontWeight(FontWeight.SemiBold, new TextRange(0, (uint)first)); return l;
+    }
+    public const float Spread = 1.4f;
+    public static void Page(IDWriteTextLayout l, float x, float y, Color4 c) => Flat().DrawTextLayout(new Vector2(x, y), l, Br(c), DrawTextOptions.EnableColorFont);
     /// y = the middle of the line. align: -1 starts at x, 0 is centred on x, 1 ends at x.
     public static void Text(string s, float x, float y, float size, Color4 c, int weight = 400, int align = -1, float max = 0)
     {
         if (string.IsNullOrEmpty(s) || c.A * Alpha < .004f) return; var (l, w, h) = Lay(s, size, weight, max); if (max > 0) w = Math.Min(w, max); Flat().DrawTextLayout(new Vector2(align < 0 ? x : align == 0 ? x - w / 2 : x - w, y - h / 2), l, Br(c), DrawTextOptions.EnableColorFont);
     }
-    public static void Sym(string name, float x, float y, float size, Color4 c) { var (l, w, h) = Lay(name, size, 400, 0, true); Flat().DrawTextLayout(new Vector2(x - w / 2, y - h / 2), l, Br(c), DrawTextOptions.None); }
+    public static void Sym(string name, float x, float y, float size, Color4 c, float grow = 1) { var (l, w, h) = Lay(name, size, 400, 0, true); var d = Flat(); if (grow != 1) d.Transform = Matrix3x2.CreateScale(grow, new Vector2(x, y)) * How; d.DrawTextLayout(new Vector2(x - w / 2, y - h / 2), l, Br(c), DrawTextOptions.None); if (grow != 1) d.Transform = How; }
 
     /// Saves what a window shows, on top of the desktop picture behind it (only for checking).
     public static void Shot(Surface s, string file, params Surface[] over)

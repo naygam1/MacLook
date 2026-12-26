@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Vortice.Mathematics;
 namespace MacLook;
 
@@ -21,6 +22,29 @@ abstract partial class Surface
     protected bool Push(string id, float x, float y, float w, string text, bool main = false, float h = 26)
     {
         bool hit = Click(id, x, y - h / 2, w, h); float p = Ease(id, Active == id && Over(x, y - h / 2, w, h), .12f); G.Box(x, y - h / 2, w, h, h / 2, main ? Look.Accent : Look.Fill(1.5f)); if (p > .01f) G.Box(x, y - h / 2, w, h, h / 2, Look.Gray(Look.Dark ? 1 : 0, .14f * p)); G.Text(text, x + w / 2, y - .5f, 13, main ? Look.Gray(1) : Look.Ink, 500, 0, w - 12); return hit;
+    }
+    readonly Dictionary<string, (string now, string was)> shown = new();
+    /// What was shown before in this place, and how far the change has come, from 0 to 1.
+    (string was, float t) Change(string id, string now, float time)
+    {
+        ref var f = ref CollectionsMarshal.GetValueRefOrAddDefault(shown, id, out bool had); if (!had) f = (now, null); else if (f.now != now) { f = (now, f.now); Kick("to " + id, 0); }
+        float t = Math.Clamp(Ease("to " + id, 1, time), 0, 1); if (t >= 1) f.was = null; return (f.was, t);
+    }
+    /// A symbol that can become another one: the old one shrinks away while the new one grows in its place.
+    internal protected void Sym(string id, string icon, float x, float y, float size, Color4 c, float grow = 1)
+    {
+        var (was, t) = Change(id, icon, .30f); if (was != null) G.Sym(was, x, y, size, c.At(c.A * (1 - t)), grow * (1 - .5f * t)); G.Sym(icon, x, y, size, c.At(c.A * t), grow * (.5f + .5f * t));
+    }
+    /// A line that can become another one: the old one leaves upwards while the new one comes from below.
+    internal protected void Text(string id, string s, float x, float y, float size, Color4 c, int weight, int align = -1, float max = 0)
+    {
+        var (was, t) = Change(id, s, .34f); float a = Math.Clamp(1 - 2 * t, 0, 1), b = was == null ? 1 : Math.Clamp(1.6f * t - .6f, 0, 1); if (a > 0 && was != null) G.Text(was, x, y - 9 * t, size, c.At(c.A * a), weight, align, max); G.Text(s, x, y + 9 * (1 - t), size, c.At(c.A * b), weight, align, max);
+    }
+    /// The picture of what is playing: a new one comes out of the old one. none = draws what is there without a picture.
+    internal protected void Cover(float x, float y, float size, float round, bool shadow, Action none)
+    {
+        var (was, t) = Change("cover", Player.Turn.ToString(), .5f); float all = G.Alpha; void One(Art a, bool shade) { if (a?.Pic != null) G.Icon(a, x, y, size, round, new(0), 0, 1, shade); else none(); }
+        if (was != null) One(Player.Was, shadow); G.Alpha = all * t; One(Player.Cover, shadow && was == null); G.Alpha = all;
     }
     /// The three round buttons of a window. works = 1 for the red one, 2 for the yellow one and 4 for the green one, added up; the others are grey. Returns the one that was clicked, or -1.
     protected int Buttons(float x, float y, int works)

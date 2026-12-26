@@ -46,7 +46,7 @@ static unsafe class Desk
             try
             {
             item = Item(h); size = item.Size; item.Closed += (_, _) => { Lost = true; App.Wake(); };
-            pool = Direct3D11CaptureFramePool.CreateFreeThreaded(rt, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, size); pool.FrameArrived += (_, _) => { Fresh = true; App.Wake(); };
+            pool = Direct3D11CaptureFramePool.CreateFreeThreaded(rt, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, size); pool.FrameArrived += (_, _) => { Fresh = true; if (this != wall || Environment.TickCount64 >= next) App.Wake(); };
             ses = pool.CreateCaptureSession(item); ses.IsCursorCaptureEnabled = false; ses.IsBorderRequired = false; Pace(ms); ses.DirtyRegionMode = GraphicsCaptureDirtyRegionMode.ReportOnly; ses.StartCapture();
             }
             catch { ses?.Dispose(); pool?.Dispose(); Still = true; pace = ms; }
@@ -88,8 +88,8 @@ static unsafe class Desk
     }
 
     static Cap wall; static readonly Dictionary<IntPtr, Cap> caps = new(); static readonly HashSet<IntPtr> starting = new(); static readonly Dictionary<IntPtr, long> bad = new(); static List<Cap> under = new(); static bool on, told; static long retry;
-    /// Goes up every time the picture has changed.
-    public static long Stamp { get; private set; } public static bool On => on || Stand != null;
+    /// Goes up every time the picture has changed; Ground = only when the wallpaper has.
+    public static long Stamp { get; private set; } public static long Ground { get; private set; } public static bool On => on || Stand != null;
     /// False while a window behind the glass has not been captured yet.
     public static bool Ready => starting.Count == 0 && under.All(c => c.Srv != null) && wall?.Srv != null;
 
@@ -105,23 +105,25 @@ static unsafe class Desk
     }
     public static void Stop()
     {
-        on = false; wall?.Dispose(); wall = null; foreach (var c in caps.Values) c.Dispose(); caps.Clear(); under.Clear(); Stamp++;
+        on = false; wall?.Dispose(); wall = null; foreach (var c in caps.Values) c.Dispose(); caps.Clear(); under.Clear(); Stamp++; Ground++;
         GC.Collect(); // the graphics driver's memory is only given back once .NET has cleaned up its wrappers
     }
 
-    /// Picks up new pictures; called on every turn of the main loop.
+    static long next;
+    /// Picks up new pictures; called on every turn of the main loop. A wallpaper that moves is followed 30 times a second, which is enough behind blurred glass.
     public static void Poll()
     {
         if (!on) return; if ((wall == null || wall.Lost) && Environment.TickCount64 >= retry) { retry = Environment.TickCount64 + 3000; wall?.Dispose(); wall = null; Start(); } // Explorer restarts and driver resets land here
         bool any = false, fresh = false; void Take(Cap c, bool moved) { if (c.Poll() | moved && (fresh = true)) foreach (var s in Surface.All) if (s.Live && !(s.Low && c != wall) && (moved || c.Changed.Any(r => N.Hits(s.GlassZone, r)))) any = s.Dirty = true; }
-        if (wall != null) Take(wall, false); foreach (var c in under) { var r = N.Frame(c.H); bool moved = !r.Equals(c.R); c.R = r; Take(c, moved); }
+        long now = Environment.TickCount64; if (wall != null && now >= next) { Take(wall, false); if (any) { Ground++; next = now + 30; } }
+        foreach (var c in under) { var r = N.Frame(c.H); bool moved = !r.Equals(c.R); c.R = r; Take(c, moved); }
         foreach (var c in caps.Values) { if (!N.IsIconic(c.H) && N.Frame(c.H) is { L: > -30000 } r) c.Place = r; if (!under.Contains(c) && c.Poll()) { fresh = true; if (Stage.Waits(c.H)) Stage.Wake(); } }
         if (any) Stamp++; if (fresh) Mission.Wake();
     }
 
     /// Only for the test pictures: a picture that stands in for the desktop, without any windows.
     public static Tex Stand; static RECT standAt;
-    public static void Pretend(string file) { using var b = new System.Drawing.Bitmap(file); var d = b.LockBits(new(0, 0, b.Width, b.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb); var px = new int[b.Width * b.Height]; Marshal.Copy(d.Scan0, px, 0, px.Length); b.UnlockBits(d); for (int i = 0; i < px.Length; i++) px[i] |= unchecked((int)0xFF000000); Stop(); Stand = G.Picture(px, b.Width, b.Height); standAt = N.Monitors().First(m => m.Primary).R; Stamp++; }
+    public static void Pretend(string file) { using var b = new System.Drawing.Bitmap(file); var d = b.LockBits(new(0, 0, b.Width, b.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb); var px = new int[b.Width * b.Height]; Marshal.Copy(d.Scan0, px, 0, px.Length); b.UnlockBits(d); for (int i = 0; i < px.Length; i++) px[i] |= unchecked((int)0xFF000000); Stop(); Stand = G.Picture(px, b.Width, b.Height); standAt = N.Monitors().First(m => m.Primary).R; Stamp++; Ground++; }
     /// Finds the windows that lie behind our glass and starts copying them.
     public static void Search()
     {

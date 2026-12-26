@@ -14,8 +14,10 @@ center and a search that finds everything. One small program, and when you turn 
 - **Stage Manager:** the app you use stands alone in the middle, the others wait at the side as small live pictures. Click one to switch, or drag it in to use both. Turn it on in the control center.
 - **Search:** finds apps, files, settings and actions such as "lock screen".
 - **Control center:** dark mode, music, brightness, sound, focus, microphone, screenshots and screen recording with sound.
-- **Widgets:** clock, calendar, weather, system, music, reminders, photos and more.
+- **Widgets:** clock, calendar, weather, reminders, notes, timer, music, photos, system, network, storage and screen time. Click the time at the top right, then **Edit Widgets**, to add some. Drag them where you like.
 - **Settings:** change the glass, colors, icons, sizes and shortcuts.
+
+![Widgets: clock, notes, timer, network, screen time, music and storage](docs/widgets.jpg)
 
 ![Stage Manager: one app in the middle, the others wait at the side](docs/stage.jpg)
 
@@ -49,6 +51,7 @@ To remove it, turn it off, then delete its folder and **Mac Look** in the Start 
 - If it ever crashes, the Windows taskbar comes back by itself.
 - While a full-screen game runs, it stays out of the way.
 - Your settings stay in its own folder. It only goes online for the weather, and asks for the city you picked.
+- Screen time only counts while its widget is on the desktop, forgets everything the next day, and never leaves your PC.
 - To update, turn it off and unzip the new version over the old one. Your settings stay.
 
 ## Build it yourself
