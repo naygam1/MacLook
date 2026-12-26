@@ -20,6 +20,6 @@ jobs:
         run: |
           git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"  # checkout leaves out the tag's message
           # one file with .NET inside, so nobody has to install anything first
-          dotnet publish src/MacLook.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o MacLook/app
+          dotnet publish src/MacLook.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -p:Version=${TAG#v} -o MacLook/app
           7z a MacLook.zip MacLook
           gh release create "$TAG" MacLook.zip --verify-tag --title "Mac Look ${TAG#v}" --notes-from-tag

@@ -138,7 +138,7 @@ static unsafe partial class N
         var l = new List<IntPtr>(); var desk = GetShellWindow(); int above = 999;
         EnumWindows((h, _) =>
         {
-            if (h == desk) above = l.Count; if (!IsWindowVisible(h)) return true; long ex = GetWindowLongPtrW(h, -20); if ((ex & 0x40000) == 0 && ((ex & 0x8000080) != 0 || GetWindow(h, 4) != 0)) return true;
+            if (h == desk) above = l.Count; if (!IsWindowVisible(h)) return true; long ex = GetWindowLongPtrW(h, -20); if ((ex & 0x80020) == 0x80020 || (ex & 0x40000) == 0 && ((ex & 0x8000080) != 0 || GetWindow(h, 4) != 0)) return true; // the first: see-through for the mouse, like the overlay of a graphics card that lies over the whole screen
             if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) return true; GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId || Text(h) == "" || Class(h) is "Progman" or "WorkerW") return true; l.Add(h); return true;
         }, 0);
         Bare = l.Count > above; return l;

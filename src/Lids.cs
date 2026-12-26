@@ -115,7 +115,7 @@ static class Lids
     /// Takes the signs out of our own copy of a window too: for the dock effect, Mission Control, and what is seen through the glass. w = how wide the copy is.
     public static void Clean(IntPtr h, ID3D11Texture2D pic, int w)
     {
-        if (!all.TryGetValue(h, out var l) || l.At is not { } a) return; int g = a.Half; foreach (int c in a.Mid) { int x = w - c - g; if (x >= 2 * g) G.Ctx.CopySubresourceRegion(pic, 0, (uint)x, (uint)l.Cut, 0, pic, 0, new Box(x - 2 * g, l.Cut, 0, x, l.Cut + 2 * a.Down, 1)); }
+        if (!all.TryGetValue(h, out var l) || l.At is not { } a) return; int g = a.Half; if (pic.Description is var d && (d.Width < w || d.Height < l.Cut + 2 * a.Down)) return; foreach (int c in a.Mid) { int x = w - c - g; if (x >= 2 * g && c >= g) G.Ctx.CopySubresourceRegion(pic, 0, (uint)x, (uint)l.Cut, 0, pic, 0, new Box(x - 2 * g, l.Cut, 0, x, l.Cut + 2 * a.Down, 1)); } // a copy from outside the picture can take the graphics driver down
     }
 
     /// Looks for the signs, several times while an app is still starting. What was found before counts until then.

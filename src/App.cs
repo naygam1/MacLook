@@ -42,6 +42,8 @@ static unsafe class App
     public static readonly string Home = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."));
     /// Trial = only draw it: the Windows taskbar, the window area and the startup list stay untouched. Shots = draw to files, nothing on screen.
     public static bool Trial, Shots;
+    /// The graphics card was lost while windows were copied live, so this time it goes without.
+    public static bool Calm;
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     [DllImport("kernel32.dll")] static extern bool SetEvent(IntPtr h);
     [DllImport("shcore.dll")] static extern int SetProcessDpiAwareness(int v);
@@ -87,24 +89,26 @@ static unsafe class App
         if (cmd == "--quit") { if (EventWaitHandle.TryOpenExisting("MacLook.quit", out var q)) q.Set(); return 0; }
         SetProcessDpiAwareness(2); if (cmd == "--film") return Task.Run(() => Film.Work(IntPtr.Parse(a[1]), int.Parse(a[2]), a[3])).Result; 
         if (Environment.OSVersion.Version.Build < 26100) { System.Windows.Forms.MessageBox.Show("Mac Look needs Windows 11, version 24H2 or newer.\nYou can get it in the Windows settings, under Windows Update.", "Mac Look"); return 1; }
-        SynchronizationContext.SetSynchronizationContext(new Main1()); Trial = cmd is "--trial" or "--shot"; Shots = cmd == "--shot"; Set.Load(); Look.Dark = Hw.Dark;
+        SynchronizationContext.SetSynchronizationContext(new Main1()); Trial = cmd is "--trial" or "--shot"; Shots = cmd == "--shot"; Calm = cmd == "--calm"; Set.Load(); Look.Dark = Hw.Dark;
         if (Shots) { try { G.Start(); Desk.Start(); Shoot.Run(a[1], a.Skip(2).ToArray()); return 0; } catch (Exception e) { File.WriteAllText(Path.Combine(a[1], "error.txt"), e.ToString()); return 1; } }
         Log("started " + cmd); using var one = new Mutex(false, "MacLook.main"); try { if (!one.WaitOne(5000)) return 1; } catch (AbandonedMutexException) { }
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log(e.ExceptionObject);
         using var quitEv = new EventWaitHandle(false, EventResetMode.AutoReset, "MacLook.quit"); ThreadPool.RegisterWaitForSingleObject(quitEv, (_, _) => Quit(), null, -1, true);
         if (!Trial) { Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--guard " + Environment.ProcessId) { UseShellExecute = false }); Taskbar.Hide(); } // if this program ever crashes, the guard copy brings the Windows taskbar back
-        string bad = null; try { G.Start(); Desk.Start(); Shell.Start(); if (!Trial) Links(); Run(); } catch (Exception e) { Log(e); bad = e.Message; }
+        string bad = null; try { G.Start(); Log($"version {FileVersionInfo.GetVersionInfo(Environment.ProcessPath).ProductVersion}, Windows {Environment.OSVersion.Version.Build}.{Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "UBR", 0)}, {G.Card}, screens: {Shell.Screens(N.Monitors())}"); Desk.Start(); Shell.Start(); if (!Trial) Links(); Run(); } catch (Exception e) { Log(e); bad = e.Message; }
         Film.Quit();
-        foreach (var s in Surface.All.ToArray()) s.Destroy(); Tray.Stop(); Lids.Stop(); Desk.Stop(); if (!Trial && !again) Taskbar.Restore(); one.ReleaseMutex(); if (again) Process.Start(Environment.ProcessPath); if (bad != null) System.Windows.Forms.MessageBox.Show("Mac Look had to stop:\n" + bad + "\n\nMore is in " + Path.Combine(Home, "log.txt"), "Mac Look"); return 0;
+        foreach (var s in Surface.All.ToArray()) s.Destroy(); Tray.Stop(); Lids.Stop(); Desk.Stop(); if (!Trial && !again) Taskbar.Restore(); one.ReleaseMutex(); if (again) Next(); if (bad != null) System.Windows.Forms.MessageBox.Show("Mac Look had to stop:\n" + bad + "\n\nMore is in " + Path.Combine(Home, "log.txt"), "Mac Look"); return 0;
     }
     static bool again;
+    /// Starts the next copy and waits until it is there: the guard would take a gap for a crash and bring the Windows taskbar back.
+    static void Next() { try { using var p = Process.Start(Environment.ProcessPath, Calm ? "--calm" : ""); p.WaitForInputIdle(10000); } catch (Exception e) { Log(e); } }
     static int Guard(int pid)
     {
         try { Process.GetProcessById(pid).WaitForExit(); } catch (ArgumentException) { }
         Thread.Sleep(1200); if (Mutex.TryOpenExisting("MacLook.main", out _)) return 0; // a restart takes over the taskbar itself
         if (Taskbar.Left) { Taskbar.Restore(); Tray.Refresh(); foreach (var h in N.Handles()) N.Still(h, false); } return 0;
     }
-    public static void Restart() { again = true; Quit(); }
+    public static void Restart(string why, bool lost = false) { if (again) return; Log("starts again: " + why); again = true; Calm |= lost; Quit(); }
     public static void TurnOff() { Startup = false; Quit(); }
 
     public static bool Startup
@@ -127,16 +131,23 @@ static class Taskbar
     public static IntPtr Real { get { for (IntPtr h = 0; (h = N.FindWindowEx(0, h, "Shell_TrayWnd", null)) != 0;) { N.GetWindowThreadProcessId(h, out uint p); if (p != Environment.ProcessId) return h; } return 0; } }
     static IEnumerable<IntPtr> All() { var r = Real; if (r != 0) yield return r; for (IntPtr h = 0; (h = N.FindWindowEx(0, h, "Shell_SecondaryTrayWnd", null)) != 0;) yield return h; }
     static int State(int? set = null) { var d = new N.APPBARDATA { cb = 48, hWnd = Real, lParam = set ?? 0 }; return (int)N.SHAppBarMessage(set == null ? 4u : 10u, ref d); }
-    public static void Hide() { if (!Left) File.WriteAllText(Saved, State().ToString()); State(1); foreach (var h in All()) N.ShowWindowAsync(h, 0); }
+    public static void Hide() { if (!Left) File.WriteAllText(Saved, State().ToString()); Watch(true); State(1); Keep(); }
+    static Thread watcher; static uint watch; static N.EventProc back;
+    /// Windows shows it again whenever a strip of the screen is claimed. This has its own thread, so it is gone before anyone sees it, however busy the rest is.
+    static void Watch(bool on)
+    {
+        if (watcher != null) { N.PostThreadMessageW(watch, 0x12, 0, 0); watcher.Join(2000); watcher = null; } if (!on) return; back ??= (_, _, h, what, _, _, _) => { if (what == 0 && N.Class(h) is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") N.ShowWindowAsync(h, 0); };
+        using var ready = new ManualResetEventSlim(); watcher = new Thread(() => { watch = N.GetCurrentThreadId(); uint t = N.GetWindowThreadProcessId(Real, out uint p); N.SetWinEventHook(0x8002, 0x8002, 0, back, p, t, 0); ready.Set(); while (N.GetMessageW(out var m, 0, 0, 0) > 0) N.DispatchMessageW(ref m); }) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "taskbar" }; watcher.Start(); ready.Wait();
+    }
     /// Windows brings its taskbar back now and then (Start menu, Explorer restart); put it away again.
     public static void Keep() { if (!App.Trial) foreach (var h in All()) if (N.IsWindowVisible(h)) N.ShowWindowAsync(h, 0); }
-    public static void Restore() { foreach (var h in All()) N.ShowWindowAsync(h, 5); State(Left && int.TryParse(File.ReadAllText(Saved), out int s) ? s : 0); try { File.Delete(Saved); } catch { } }
+    public static void Restore() { Watch(false); foreach (var h in All()) N.ShowWindowAsync(h, 5); State(Left && int.TryParse(File.ReadAllText(Saved), out int s) ? s : 0); try { File.Delete(Saved); } catch { } }
 }
 
 /// Keeps track of the app in front, full-screen games and the parts on screen.
 static class Shell
 {
-    public static Win Front; public static Dock Dock; public static readonly List<Bar> Bars = new(); static List<(RECT, float)> screens = new(); static List<Mon> mons = new(); static N.EventProc hook; static bool gaming; static int tick; static readonly List<RECT> hidden = new();
+    public static Win Front; public static Dock Dock; public static readonly List<Bar> Bars = new(); static List<(RECT, float)> screens = new(); static List<Mon> mons = new(); static N.EventProc hook; static bool gaming; static int tick, tries; static long wait; static string other; static readonly List<RECT> hidden = new();
     public static bool Finder(Win w) => w == null || w.Exe.EndsWith(@"\explorer.exe", StringComparison.OrdinalIgnoreCase);
     public static void Aim(Win w) => Front = w; public static void Aim(Dock d) => Dock = d;
     /// Our settings window counts as an app of its own.
@@ -190,13 +201,18 @@ static class Shell
     static void Fullscreen()
     {
         bool full = false; foreach (var m in mons) { bool c = Covers(m); if (m.Primary) full = c; foreach (var b in Bars) if (b.Mon.R.Equals(m.R)) b.Show(!c); if (c != hidden.Contains(m.R)) { if (c) hidden.Add(m.R); else hidden.Remove(m.R); Board.Hide(hidden.Contains); } }
-        Dock.Show(!full); if (full == gaming) return; gaming = full; Lights.Aim(); HotKeys.Update(); if (full) { Mission.End(); Desk.Stop(); } else Desk.Start();
+        Dock.Show(!full); if (full == gaming) return; gaming = full; if (full) { var h = N.GetForegroundWindow(); App.Log($"makes room for a full screen: {Path.GetFileName(N.Describe(h).Exe)}, {N.Class(h)}"); } Lights.Aim(); HotKeys.Update(); if (full) { Mission.End(); Desk.Stop(); } else Desk.Start();
     }
+    public static string Screens(List<Mon> l) => string.Join(", ", l.Select(m => $"{m.R.W}x{m.R.H} at {m.R.L},{m.R.T} {m.Z * 100:0} %"));
     static void Tick()
     {
         Taskbar.Keep(); Fullscreen(); if (gaming) return; foreach (var b in Bars) b.Tick(); Lights.Aim(); Board.Tick(); if (++tick % 5 != 0) return;
         Dock.Refresh(); Genie.Tidy(); bool dark = Hw.Dark; if (Set.I.AutoDark) { if (dark != Night) Hw.Dark = dark = Night; } if (dark != Look.Dark) { Look.Dark = dark; Set.Changed(); }
-        var now = N.Monitors(); if (!now.Select(m => (m.R, m.Z)).SequenceEqual(screens)) { App.Restart(); return; } // a screen was added, removed or resized
-        if (App.Trial) return; foreach (var m in now) { var want = m.R; var b = Bars.FirstOrDefault(b => b.Mon.R.Equals(m.R)); if (b != null) want.T += b.Room; if (m.Primary) Dock.Take(ref want); if (!m.Work.Equals(want)) { b?.Claim(); if (m.Primary) Dock.Claim(); } }
+        var now = N.Monitors(); if (!now.Select(m => (m.R, m.Z)).SequenceEqual(screens)) { if (Screens(now) is var seen && seen == other) App.Restart("other screens: " + seen); other = seen; return; } // a screen was added, removed or resized, and not just for a moment, as when a game starts
+        other = null;
+        if (App.Trial) return; var off = now.Where(m => !m.Work.Equals(Area(m))).ToList(); if (off.Count == 0) { tries = 0; wait = 0; return; }
+        // Another program may keep a strip for itself, so the space never becomes what we want. Asking for it again every two seconds would make everything jump for ever, so each time it waits twice as long.
+        long t = Environment.TickCount64; if (t < wait) return; wait = t + (2000L << Math.Min(tries, 8)); if (++tries == 4) App.Log("the free space stays different: " + string.Join(", ", off.Select(m => { var a = Area(m); return $"{m.Work.L},{m.Work.T} {m.Work.W}x{m.Work.H} instead of {a.L},{a.T} {a.W}x{a.H}"; })));
+        foreach (var m in off) { Bars.FirstOrDefault(b => b.Mon.R.Equals(m.R))?.Claim(); if (m.Primary) Dock.Claim(); }
     }
 }

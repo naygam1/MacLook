@@ -31,7 +31,7 @@ sealed class Tex : IDisposable
 static unsafe class G
 {
     public const int M = 48; // how much of the picture around a window is kept, so the glass can bend it at the edges
-    public static ID3D11Device Dev; public static ID3D11DeviceContext Ctx; static IDXGIFactory2 fac; static IDCompositionDevice comp;
+    public static ID3D11Device Dev; public static ID3D11DeviceContext Ctx; public static string Card; static IDXGIFactory2 fac; static IDCompositionDevice comp;
     static ID2D1DeviceContext D; static ID2D1SolidColorBrush brush; static IDWriteFactory5 dw; static IDWriteFontCollection fonts;
     static ID3D11VertexShader vs; static ID3D11PixelShader psCopy, psBlur, psGlass, psIcon, psSuck, psPane; static ID2D1Factory1 f2; static ID2D1StrokeStyle1 soft; static ID3D11Buffer cb; static ID3D11SamplerState lin, mip; static ID3D11BlendState over; static ID3D11RasterizerState rast;
     static bool flat; static Surface cur; static float unit = 1; // unit = how many pixels one unit of the current window has
@@ -98,7 +98,7 @@ static unsafe class G
     {
         D3D11.D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, null, out Dev, out Ctx).CheckError();
         using (var mt = Ctx.QueryInterface<ID3D11Multithread>()) mt.SetMultithreadProtected(true); // the picture behind the glass is delivered from another thread
-        var x = Dev.QueryInterface<IDXGIDevice>(); fac = x.GetAdapter().GetParent<IDXGIFactory2>(); comp = DComp.DCompositionCreateDevice<IDCompositionDevice>(x);
+        var x = Dev.QueryInterface<IDXGIDevice>(); Card = x.GetAdapter().Description.Description; fac = x.GetAdapter().GetParent<IDXGIFactory2>(); comp = DComp.DCompositionCreateDevice<IDCompositionDevice>(x);
         f2 = D2D1.D2D1CreateFactory<ID2D1Factory1>(); soft = f2.CreateStrokeStyle(new StrokeStyleProperties1 { StartCap = CapStyle.Round, EndCap = CapStyle.Round, DashCap = CapStyle.Round, LineJoin = LineJoin.Round, MiterLimit = 4 }); D = f2.CreateDevice(x).CreateDeviceContext(DeviceContextOptions.None); brush = D.CreateSolidColorBrush(new Color4(1, 1, 1)); D.TextAntialiasMode = Vortice.Direct2D1.TextAntialiasMode.Grayscale;
         dw = DWrite.DWriteCreateFactory<IDWriteFactory5>(); IDWriteFontSetBuilder1 set = dw.CreateFontSetBuilder(); foreach (var f in new[] { "Inter.ttf", "Symbols.ttf" }) set.AddFontFile(dw.CreateFontFileReference(Path.Combine(AppContext.BaseDirectory, "assets", f))); fonts = dw.CreateFontCollectionFromFontSet(set.CreateFontSet());
         vs = Dev.CreateVertexShader(Compile("vs", "vs_5_0")); psCopy = Dev.CreatePixelShader(Compile("copy", "ps_5_0")); psBlur = Dev.CreatePixelShader(Compile("blur", "ps_5_0")); psGlass = Dev.CreatePixelShader(Compile("glass", "ps_5_0")); psIcon = Dev.CreatePixelShader(Compile("icon", "ps_5_0")); psSuck = Dev.CreatePixelShader(Compile("suck", "ps_5_0")); psPane = Dev.CreatePixelShader(Compile("pane", "ps_5_0"));

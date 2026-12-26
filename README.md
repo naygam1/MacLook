@@ -29,6 +29,7 @@ Windows 11, version 24H2 or newer (64-bit). You can see your version under Setti
 1. [Download the zip](https://github.com/naygam1/MacLook/releases/latest/download/MacLook.zip).
 2. Right-click it, choose **Extract All**, and pick a normal folder like `C:\MacLook`.
 3. Open the new folder, then `app`, and double-click **MacLook**. If Windows says it protected your PC, click **More info**, then **Run anyway**. It says that about every program that is not signed.
+   On PCs with **Smart App Control** turned on, Windows does not let unsigned programs run at all, so Mac Look does not work there.
 
 The Windows taskbar disappears while Mac Look runs, and Mac Look starts with Windows from now on. To keep an app in the dock, right-click its
 icon and choose **Keep in Dock**.
@@ -41,7 +42,7 @@ To remove it, turn it off, then delete its folder and **Mac Look** in the Start 
 
 ## Good to know
 
-- It is new and has only run on one PC so far. If something looks wrong on yours, [write it here](https://github.com/naygam1/MacLook/issues) and add what the file `log.txt` in its folder says.
+- It is new and has only run on a few PCs so far. If something looks wrong on yours, [write it here](https://github.com/naygam1/MacLook/issues) and add what the file `log.txt` in its folder says.
 - If it ever crashes, the Windows taskbar comes back by itself.
 - While a full-screen game runs, it stays out of the way.
 - Your settings stay in its own folder. It only goes online for the weather, and asks for the city you picked.

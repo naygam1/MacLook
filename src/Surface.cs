@@ -118,7 +118,7 @@ abstract unsafe partial class Surface
             long now = Stopwatch.GetTimestamp(); Dt = Busy ? Math.Clamp((now - last) / (float)Stopwatch.Frequency, .0005f, .034f) : .004f; last = now; Dirty = false; Busy = false;
             if (Live) Scene.Update(this); Before(); G.Begin(this); Draw(); G.End(); chain?.Present(0, PresentFlags.None).CheckError();
         }
-        catch (Exception e) { App.Log(e); if (G.Dev.DeviceRemovedReason.Failure) App.Restart(); }
+        catch (Exception e) { App.Log(e); if (G.Dev.DeviceRemovedReason is { Failure: true } r) App.Restart($"the graphics card was lost, {r.Code:X8}", true); }
         drawing = false; Wheel = 0; if (Up) Active = null;
     }
     /// What the window shows now, as a picture of its own.

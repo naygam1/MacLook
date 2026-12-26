@@ -86,7 +86,7 @@ sealed class Dock : Surface
 
     protected override IntPtr? Message(uint m, IntPtr w, IntPtr l)
     {
-        if (m == barMsg && !App.Trial && !Tray.Asking) Taskbar.Hide(); // Explorer has restarted with a new taskbar
+        if (m == barMsg && !App.Trial && !Tray.Asking) { App.Log("Explorer started again"); Taskbar.Hide(); } // Explorer has restarted with a new taskbar
         if (m == shellMsg && (int)w == 5 && Genie.Ask(l)) return 1;
         if (m == shellMsg && m != 0) { if ((int)w is 1 or 2 or 4 or 0x8004) App.Post(Refresh); if ((int)w == 0x8006 && apps.FirstOrDefault(a => a.Wins.Any(q => q.H == l)) is { } i) { long t = Environment.TickCount64; if (t - i.Asked > 5000 && Set.I.Jump) { i.Jumps = 2; Dirty = true; } i.Asked = t; } } // an app that wants something calls again every second; it jumps for the first call only
         if (m == 0x20 && (over?.Line == true || grab?.Line == true)) { SetCursor(N.LoadCursorW(0, Upright ? 32644 : 32645)); return 1; }
