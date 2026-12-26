@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Vortice.Mathematics;
 namespace MacLook;
 
@@ -43,6 +44,15 @@ static class Shoot
             var g = new Genie(main.R); g.Show(true); g.Render(); Stats.Net.Clear(); Stats.Net.AddRange(Enumerable.Range(0, 40).Select(i => (4e6f + 3.6e6f * MathF.Sin(i / 5f), 6e5f + 4e5f * MathF.Sin(i / 3f)))); Stats.Drives = [("Windows (C:)", 212L << 30, 476L << 30), ("Games (D:)", 1200L << 30, 1863L << 30), ("Backup (E:)", 60L << 30, 931L << 30)]; string list = "Film day\nCharge the camera and both batteries\nAsk about the drone\nBuy tape\nCall the owner of the boat before six\nPack the lights"; bool was = Look.Dark;
             foreach (var (n, style, dark) in new[] { ("more-clear", 0, true), ("more-light", 1, false), ("more-solid", 2, true) }) { Set.I.WidgetStyle = style; Look.Dark = dark; Board.Pretend([P("notes", 2, 0, 0, list), P("notes", 1, 2, 0, list), P("notes", 0, 4, 0, list), P("timer", 0, 5, 0), P("timer", 0, 4, 1, $"300 {Now() + 200_000} 0"), P("timer", 0, 5, 1, "5400 0 4000000"), P("clock", 1, 2, 1), P("screentime", 1, 0, 2), P("screentime", 0, 2, 2), P("network", 0, 3, 2), P("network", 1, 4, 2), P("storage", 1, 0, 3), P("storage", 0, 2, 3), P("timer", 0, 3, 3, "300 0 -1"), P("notes", 0, 4, 3)]); Board.Build(); Wait(1600); Is("everything comes to rest: " + n, Board.Shown.All(o => o.P.Kind == "timer" || !o.Busy), string.Join(" ", Board.Shown.Where(o => o.Busy).Select(o => o.P.Kind))); foreach (var o in Board.Shown) o.Render(); G.Shot(g, Path.Combine(dir, n + ".png"), Board.Shown.ToArray()); } Look.Dark = was;
             r.Add(r.All(l => l.StartsWith("ok")) ? "all good" : "NOT GOOD"); File.WriteAllLines(Path.Combine(dir, "more.txt"), r);
+        }
+        if (want.Contains("copies")) // Windows calls in while copies of windows are being closed. That once froze the whole program. The windows for it lie far outside the screens.
+        {
+            void Tell(string s) => File.WriteAllText(Path.Combine(dir, "copies.txt"), s); using var late = new Timer(_ => { Tell("WRONG  frozen"); Process.GetCurrentProcess().Kill(); }, null, 25000, -1);
+            IntPtr Win(int y) => N.CreateWindowExW(0x8000080, "Static", "", 0x90000000, -20000, y, 300, 150, 0, 0, 0, 0); var wins = Enumerable.Range(0, 8).Select(i => Win(-20000 + i * 200)).ToList(); long closing = long.MaxValue; int calls = 0, had = 0; bool done = false;
+            N.EventProc ring = (_, _, _, _, _, _, _) => { if (Environment.TickCount64 > closing) { calls++; Desk.Search(); } }; var ear = N.SetWinEventHook(0x800B, 0x800B, 0, ring, (uint)Environment.ProcessId, 0, 0);
+            new Thread(() => { var h = Win(-21000); for (int i = 0; !done; i++) { N.SetWindowPos(h, 0, -20000 - i % 2, -21000, 0, 0, 0x15); long t = Stopwatch.GetTimestamp(); while (Stopwatch.GetElapsedTime(t).TotalMilliseconds < .5) Thread.SpinWait(50); } }) { IsBackground = true }.Start();
+            for (int i = 0; i < 3; i++) { closing = long.MaxValue; Desk.Extra = wins; Wait(1000); had += wins.Count(Desk.Has); Desk.Extra = []; closing = Environment.TickCount64 + 1900; Wait(2500); }
+            done = true; N.UnhookWinEvent(ear); int left = wins.Count(Desk.Has); foreach (var h in wins) N.DestroyWindow(h); Tell((had == 24 && left == 0 && calls > 0 ? "ok     " : "WRONG  ") + $"{had} of 24 copies made, {left} left, Windows called in {calls} times");
         }
         if (want.Contains("moves")) // How symbols, titles and covers turn into others, picture by picture.
         {

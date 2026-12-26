@@ -95,7 +95,7 @@ static unsafe class App
         Log("started " + cmd); using var one = new Mutex(false, "MacLook.main"); try { if (!one.WaitOne(5000)) return 1; } catch (AbandonedMutexException) { }
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log(e.ExceptionObject);
         using var quitEv = new EventWaitHandle(false, EventResetMode.AutoReset, "MacLook.quit"); ThreadPool.RegisterWaitForSingleObject(quitEv, (_, _) => Quit(), null, -1, true);
-        if (!Trial) { Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--guard " + Environment.ProcessId) { UseShellExecute = false }); Taskbar.Hide(); } // if this program ever crashes, the guard copy brings the Windows taskbar back
+        if (!Trial) { Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--guard " + Environment.ProcessId) { UseShellExecute = false }); Taskbar.Hide(); } // if this program ever crashes or freezes, the guard copy brings the Windows taskbar back and starts it again
         string bad = null; try { G.Start(); Log($"version {FileVersionInfo.GetVersionInfo(Environment.ProcessPath).ProductVersion}, Windows {Environment.OSVersion.Version.Build}.{Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "UBR", 0)}, {G.Card}, screens: {Shell.Screens(N.Monitors())}"); Desk.Start(); Shell.Start(); if (!Trial) Links(); Run(); } catch (Exception e) { Log(e); bad = e.Message; }
         Film.Quit(); Stage.Stop();
         foreach (var s in Surface.All.ToArray()) s.Destroy(); Tray.Stop(); Lids.Stop(); Desk.Stop(); if (!Trial && !again) Taskbar.Restore(); one.ReleaseMutex(); if (again) Next(); if (bad != null) System.Windows.Forms.MessageBox.Show("Mac Look had to stop:\n" + bad + "\n\nMore is in " + Path.Combine(Home, "log.txt"), "Mac Look"); return 0;
@@ -103,11 +103,14 @@ static unsafe class App
     static bool again;
     /// Starts the next copy and waits until it is there: the guard would take a gap for a crash and bring the Windows taskbar back.
     static void Next() { try { using var p = Process.Start(Environment.ProcessPath, Calm ? "--calm" : ""); p.WaitForInputIdle(10000); } catch (Exception e) { Log(e); } }
+    /// True as long as the main thread of that copy takes messages.
+    static bool Answers(int pid) { for (IntPtr h = 0; (h = N.FindWindowEx(0, h, "MacLookWindow", null)) != 0;) { N.GetWindowThreadProcessId(h, out uint p); if (p == pid) return N.SendMessageTimeoutW(h, 0, 0, null, 2, 3000, out _) != 0; } return true; }
     static int Guard(int pid)
     {
-        try { Process.GetProcessById(pid).WaitForExit(); } catch (ArgumentException) { }
+        bool back = false; long since = Environment.TickCount64; bool Old() => Environment.TickCount64 - since > 60000; // the first minute does not count: a slow start is no freeze, and something that fails at once would only fail again
+        try { using var p = Process.GetProcessById(pid); _ = p.Handle; int mute = 0; while (!p.WaitForExit(5000)) if (!Old() || Answers(pid)) mute = 0; else if (++mute == 3) { Log("no answer for 15 seconds, so it has to start again"); p.Kill(); } back = mute >= 3 || p.ExitCode < -1 && Old(); } catch (ArgumentException) { }
         Thread.Sleep(1200); if (Mutex.TryOpenExisting("MacLook.main", out _)) return 0; // a restart takes over the taskbar itself
-        if (Taskbar.Left) { Taskbar.Restore(); Tray.Refresh(); foreach (var h in N.Handles()) N.Still(h, false); } return 0;
+        if (Taskbar.Left) { Taskbar.Restore(); Tray.Refresh(); foreach (var h in N.Handles()) N.Still(h, false); if (back) Process.Start(Environment.ProcessPath); } return 0;
     }
     public static void Restart(string why, bool lost = false) { if (again) return; Log("starts again: " + why); again = true; Calm |= lost; Quit(); }
     public static void TurnOff() { Startup = false; Quit(); }
@@ -160,7 +163,7 @@ static class Shell
     public static void Start()
     {
         mons = N.Monitors(); _ = new Genie(new RECT { L = mons.Min(m => m.R.L), T = mons.Min(m => m.R.T), R = mons.Max(m => m.R.R), B = mons.Max(m => m.R.B) }); // before the dock, so it is drawn before it
-        Build(); foreach (var m in mons) _ = new Lights(m); Lids.Start(); Board.Load(); Board.Build(); if (Set.I.Stage) Stage.Start(); hook = (_, _, h, _, _, _, _) => { try { Focus(h); } catch (Exception e) { App.Log(e); } }; // Windows calls this directly, so an error in here would end the program
+        Build(); foreach (var m in mons) _ = new Lights(m); Lids.Start(); Board.Load(); Board.Build(); if (Set.I.Stage) Stage.Start(); hook = (_, _, h, _, _, _, _) => App.Post(() => Focus(h)); // only noted here: Windows also calls this in the middle of something else
         N.SetWinEventHook(3, 3, 0, hook, 0, 0, 2); Focus(N.GetForegroundWindow()); if (!App.Trial) Tray.Start();
         HotKeys.Update(); MacLook.Corners.Update(); App.Every("tick", 400, Tick); App.Every("search", 100, () => { if (!gaming) Desk.Search(); }); App.After("genie", 2500, Genie.Practice); App.After("apps", 8000, Catalog.Load); if (Set.I.Display) App.After("lamps", 5000, Lamp.Find);
     }
