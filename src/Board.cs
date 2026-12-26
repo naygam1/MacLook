@@ -2,7 +2,7 @@ using System.Text.Json;
 namespace MacLook;
 
 /// One widget as it is saved. X, Y = how far its top right corner is from the top right corner of its screen. Arg = the city, the pictures...
-sealed class Placed { public string Kind = "", Arg = ""; public int Size, Screen; public float X, Y; }
+sealed class Placed { public string Kind = "", Arg = "", On = ""; public int Size, Screen; public float X, Y; [System.Text.Json.Serialization.JsonIgnore] public float L, T; [System.Text.Json.Serialization.JsonIgnore] public Mon M; } // On = its monitor. L, T = where it is now: at X, Y, unless the screen has become too small for that
 /// Done = when it was ticked off; a moment later it goes.
 sealed class Todo { static int count; public readonly int Id = ++count; public string Text = ""; [System.Text.Json.Serialization.JsonIgnore] public long Done; }
 
@@ -46,36 +46,44 @@ static class Board
     // ---- places ----
     static List<Mon> Mons => N.Monitors().OrderByDescending(m => m.Primary).ThenBy(m => m.R.L).ThenBy(m => m.R.T).ToList();
     static float Zoom(Mon m) => m.Z * Set.I.WidgetSize;
-    /// The free place nearest to X, Y; fresh = the first free one, from the top right corner on.
-    static void Fit(Placed p, Mon m, bool fresh)
+    /// Gives a widget a screen. It remembers the monitor, because the number changes when Windows counts the screens in another order. While two show the same, nobody knows which one is meant.
+    static void Put(Placed p, List<Mon> l, int s) { var i = N.Ids(l[s].H); p.M = l[s]; if (i.Contains(p.On)) return; p.Screen = s; p.On = i.Count == 1 ? i[0] : ""; }
+    static bool Free(Placed p, float x, float y) { var (w, h) = Face.Sizes[p.Size]; return !All.Any(o => { if (o == p || o.M?.H != p.M.H) return false; var (ow, oh) = Face.Sizes[o.Size]; return x < o.L + ow + 12 && o.L < x + w + 12 && y < o.T + oh + 12 && o.T < y + h + 12; }); }
+    /// Finds the screen and the place of every widget. If a screen has become too small for some of them, they move only for as long as that lasts.
+    static void Spread()
     {
-        var (w, h) = Face.Sizes[p.Size]; var a = Shell.Area(m); float z = Zoom(m), W = a.W / z, H = a.H / z, best = float.MaxValue, bx = Math.Clamp(p.X, 0, Math.Max(0, W - w)), by = Math.Clamp(p.Y, 0, Math.Max(0, H - h));
-        bool Taken(float x, float y) => All.Any(o => { if (o == p || o.Screen != p.Screen) return false; var (ow, oh) = Face.Sizes[o.Size]; return x < o.X + ow + 12 && o.X < x + w + 12 && y < o.Y + oh + 12 && o.Y < y + h + 12; });
-        for (int i = 0; EdgeX + i * Step + w <= W - 4; i++) for (int j = 0; EdgeY + j * Step + h <= H - 4; j++) { float x = EdgeX + i * Step, y = EdgeY + j * Step, d = fresh ? i / 4 * 1e6f + j * 1e3f + i : (x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y); if (d < best && !Taken(x, y)) { best = d; bx = x; by = y; } } p.X = bx; p.Y = by;
+        var l = Mons; var ids = l.Select(m => N.Ids(m.H)).ToList(); foreach (var p in All) { int s = p.On == "" ? -1 : ids.FindIndex(i => i.Contains(p.On)); p.M = s >= 0 ? l[s] : l.ElementAtOrDefault(p.Screen); p.L = float.NaN; if (p.On == "" && p.M != null && ids[p.Screen].Count == 1) { p.On = ids[p.Screen][0]; Save(); } }
+        var here = All.Where(p => p.M != null).ToList(); foreach (var p in here) { var (w, h) = Face.Sizes[p.Size]; var a = Shell.Area(p.M); float z = Zoom(p.M); if (p.X + w <= a.W / z && p.Y + h <= a.H / z && Free(p, p.X, p.Y)) (p.L, p.T) = (p.X, p.Y); } foreach (var p in here) if (float.IsNaN(p.L)) Fit(p);
+    }
+    /// The free place nearest to X, Y; fresh = the first free one, from the top right corner on.
+    static void Fit(Placed p, bool fresh = false)
+    {
+        var (w, h) = Face.Sizes[p.Size]; var a = Shell.Area(p.M); float z = Zoom(p.M), W = a.W / z, H = a.H / z, best = float.MaxValue, bx = Math.Clamp(p.X, 0, Math.Max(0, W - w)), by = Math.Clamp(p.Y, 0, Math.Max(0, H - h));
+        for (int i = 0; EdgeX + i * Step + w <= W - 4; i++) for (int j = 0; EdgeY + j * Step + h <= H - 4; j++) { float x = EdgeX + i * Step, y = EdgeY + j * Step, d = fresh ? i / 4 * 1e6f + j * 1e3f + i : (x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y); if (d < best && Free(p, x, y)) { best = d; bx = x; by = y; } } p.L = bx; p.T = by;
     }
     /// Where the window of a widget goes, from the corner of its screen.
-    public static (float x, float y) At(Mon m, Placed p) { var a = Shell.Area(m); float z = Zoom(m); return ((a.R - m.R.L) / z - p.X - Face.Sizes[p.Size].w - Widget.Pad, (a.T - m.R.T) / z + p.Y - Widget.Pad); }
+    public static (float x, float y) At(Mon m, Placed p) { var a = Shell.Area(m); float z = Zoom(m); return ((a.R - m.R.L) / z - p.L - Face.Sizes[p.Size].w - Widget.Pad, (a.T - m.R.T) / z + p.T - Widget.Pad); }
 
-    static void Make(Placed p, bool pop) { if (!Set.I.Widgets || Mons.ElementAtOrDefault(p.Screen) is not { } m || Shell.Gaming && m.Primary) return; var w = new Widget(m, m with { Z = Zoom(m) }, p, pop); Shown.Add(w); w.Show(true); if (up) Raise(w); }
+    static void Make(Placed p, bool pop) { if (!Set.I.Widgets || p.M is not { } m || Shell.Gaming && m.Primary) return; var w = new Widget(m, m with { Z = Zoom(m) }, p, pop); Shown.Add(w); w.Show(true); if (up) Raise(w); }
     /// Makes all widgets again; after a change that concerns all of them.
-    public static void Build() { foreach (var w in Shown.ToArray()) w.Destroy(); foreach (var p in All) Make(p, false); if (Shown.Any(w => w.P.Kind == "clock")) App.Every("sweep", 33, () => { if (Sweeping) Touch("clock"); }); else App.Stop("sweep"); }
+    public static void Build() { foreach (var w in Shown.ToArray()) w.Destroy(); Spread(); foreach (var p in All) Make(p, false); if (Shown.Any(w => w.P.Kind == "clock")) App.Every("sweep", 33, () => { if (Sweeping) Touch("clock"); }); else App.Stop("sweep"); }
     /// The dock or the bar takes another part of the screen.
-    public static void Place() { foreach (var w in Shown) w.Place(); }
+    public static void Place() { if (Shown.Count > 0) Spread(); foreach (var w in Shown) w.Place(); }
     public static void Touch(string kind) { foreach (var w in Shown) if (w.P.Kind == kind) w.Dirty = true; if (Pop.Cur is Gallery g) g.Dirty = true; }
 
     // ---- changes ----
     public static Placed Add(string kind, int size, bool show = true)
     {
-        var p = new Placed { Kind = kind, Size = size, Arg = kind == "world" ? Face.Cities : kind == "weather" ? All.FirstOrDefault(o => o.Kind == "weather" && o.Arg != "")?.Arg ?? "" : "" }; var m = Mons[0]; if (show && Pop.Cur is Gallery g) { p.Screen = Math.Max(0, Mons.FindIndex(q => q.R.Equals(g.On.R))); m = Mons[p.Screen]; }
-        Fit(p, m, true); All.Add(p); Save(); if (show) { Make(p, true); if (kind == "clock") Build(); } return p;
+        var p = new Placed { Kind = kind, Size = size, Arg = kind == "world" ? Face.Cities : kind == "weather" ? All.FirstOrDefault(o => o.Kind == "weather" && o.Arg != "")?.Arg ?? "" : "" }; var l = Mons; Put(p, l, show && Pop.Cur is Gallery g ? Math.Max(0, l.FindIndex(q => q.R.Equals(g.On.R))) : 0);
+        Fit(p, true); (p.X, p.Y) = (p.L, p.T); All.Add(p); Save(); if (show) { Make(p, true); if (kind == "clock") Build(); } return p;
     }
     public static void Remove(Widget w) { All.Remove(w.P); Save(); w.Leave(); }
-    public static void Change(Placed p, Action<Placed> how, bool place = false) { how(p); if (place) Fit(p, Mons[p.Screen], false); Save(); foreach (var w in Shown.Where(w => w.P == p).ToArray()) { w.Destroy(); Make(p, false); } }
+    public static void Change(Placed p, Action<Placed> how, bool place = false) { how(p); if (place && p.M != null) { bool own = p.L == p.X && p.T == p.Y; Fit(p); if (own) (p.X, p.Y) = (p.L, p.T); } Save(); foreach (var w in Shown.Where(w => w.P == p).ToArray()) { w.Destroy(); Make(p, false); } }
     /// Let go somewhere: it takes the nearest free place there, on whichever screen that is.
     public static void Drop(Widget w, int x, int y)
     {
-        var p = w.P; var (ww, wh) = Face.Sizes[p.Size]; int cx = x + (int)(w.Z * (Widget.Pad + ww / 2)), cy = y + (int)(w.Z * (Widget.Pad + wh / 2)); var l = Mons; int s = l.FindIndex(m => cx >= m.R.L && cx < m.R.R && cy >= m.R.T && cy < m.R.B); if (s < 0) s = p.Screen; var a = Shell.Area(l[s]); float z = Zoom(l[s]); bool other = s != p.Screen; p.Screen = s;
-        p.X = (a.R - x) / z - Widget.Pad - ww; p.Y = (y - a.T) / z + Widget.Pad; Fit(p, l[s], false); Save(); if (other) Change(p, _ => { }); else w.Place(true);
+        var p = w.P; var (ww, wh) = Face.Sizes[p.Size]; int cx = x + (int)(w.Z * (Widget.Pad + ww / 2)), cy = y + (int)(w.Z * (Widget.Pad + wh / 2)); var l = Mons; int s = l.FindIndex(m => cx >= m.R.L && cx < m.R.R && cy >= m.R.T && cy < m.R.B); if (s < 0) s = Math.Max(0, l.FindIndex(m => m.H == p.M.H)); bool other = l[s].H != p.M.H; Put(p, l, s); var a = Shell.Area(p.M); float z = Zoom(p.M);
+        p.X = (a.R - x) / z - Widget.Pad - ww; p.Y = (y - a.T) / z + Widget.Pad; Fit(p); (p.X, p.Y) = (p.L, p.T); Save(); if (other) Change(p, _ => { }); else w.Place(true);
     }
 
     public static void Write(Placed p) { if (Shown.FirstOrDefault(w => w.P == p) is { } w) App.Post(() => new Jot(w.On, w.X + w.PW / 2, w.Y + (int)(w.Z * Widget.Pad)).Open()); }
