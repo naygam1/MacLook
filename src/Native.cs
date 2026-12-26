@@ -91,9 +91,20 @@ static unsafe partial class N
     public static string Text(IntPtr h) { var s = new StringBuilder(200); GetWindowTextW(h, s, 200); return s.ToString(); }
 
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int kind, out uint x, out uint y);
+    struct MONITORINFOEX { public MONITORINFO I; public fixed char Dev[32]; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct DEVICE { public int cb; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Text; public uint Flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Id, Key; }
+    [DllImport(U, CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevicesW(string dev, uint n, ref DEVICE d, uint flags);
+    /// Only for the tests: other screens than there are.
+    public static List<(Mon m, List<string> ids)> Pretend;
+    /// The monitors that show this screen; two if it is duplicated. Their names stay the same, whatever number or place Windows gives them.
+    public static List<string> Ids(IntPtr m)
+    {
+        if (Pretend != null) return Pretend.First(p => p.m.H == m).ids; var l = new List<string>(); var x = new MONITORINFOEX(); x.I.cb = sizeof(MONITORINFOEX); if (!GetMonitorInfoW(m, ref x.I)) return l;
+        var d = new DEVICE { cb = Marshal.SizeOf<DEVICE>() }; for (uint n = 0; EnumDisplayDevicesW(new string(x.Dev), n, ref d, 1); n++) if ((d.Flags & 1) != 0) l.Add(d.Id); return l;
+    }
     public static List<Mon> Monitors()
     {
-        var l = new List<Mon>();
+        if (Pretend != null) return Pretend.Select(p => p.m).ToList(); var l = new List<Mon>();
         EnumDisplayMonitors(0, 0, (IntPtr m, IntPtr dc, ref RECT r, IntPtr p) =>
         {
             var i = new MONITORINFO { cb = sizeof(MONITORINFO) }; GetMonitorInfoW(m, ref i); if (GetDpiForMonitor(m, 0, out uint dpi, out _) != 0) dpi = 96; l.Add(new Mon(m, i.mon, i.work, (i.flags & 1) != 0, dpi / 96f * Set.I.Zoom)); return true;
