@@ -26,7 +26,7 @@ sealed class Set
     public bool Widgets = true, WidgetDim, WidgetLock; public int WidgetStyle; public float WidgetSize = 1; public bool? Fahrenheit;
     // windows; StageHide: the waiting apps only come out when the mouse touches the edge
     public bool Stage, StageHide, StageTile = true;
-    public bool KeyMission = true, KeyApp = true, KeySearch; public int[] Corners = new int[4];
+    public bool KeyMission = true, KeyApp = true, KeySearch; public int MissionKeys = 0x226, AppKeys = 0x228, SearchKeys = 0x120; public int[] Corners = new int[4];
 
     public static void Load() { try { if (File.Exists(File0)) I = JsonSerializer.Deserialize<Set>(File.ReadAllText(File0), how) ?? new(); } catch (Exception e) { App.Log(e); } }
     /// Shows a change at once and saves it a moment later. place = the dock or bar takes another part of the screen.

@@ -7,7 +7,7 @@ sealed class SettingsWindow : Surface
 {
     public static SettingsWindow Open; const int Pad = 44, Wd = 790, Hg = 640, Side = 212, CW = 512; const float X0 = Pad + Side + 30, Top = Pad + 56; static readonly (string name, string icon)[] pages = [("Appearance", "paintbrush_fill"), ("Dock", "rectangle_dock"), ("Menu Bar", "macwindow"), ("Icons", "app_fill"), ("Widgets", "square_grid_2x2_fill"), ("Mission Control", "rectangle_3_offgrid"), ("Stage Manager", "sidebar_left"), ("Control Center", "slider_horizontal_3"), ("General", "gear_alt_fill")];
     static readonly uint[] tints = [0x007AFF, 0x5E5CE6, 0xAF52DE, 0xFF2D55, 0xFF3B30, 0xFF9500, 0xFFCC00, 0x34C759, 0x30B0C7, 0x8E8E93];
-    int page, shown = -1; readonly Mon mon; float scroll, tall, cy; bool closing, hiding, reset; string edit = "", app = "Finder"; POINT grab; bool moving; (float x, float y, float w, float h) view; Art face;
+    int page, shown = -1; readonly Mon mon; float scroll, tall, cy; bool closing, hiding, reset; string edit = "", app = "Finder"; int ask; Action<int> heard; POINT grab; bool moving; (float x, float y, float w, float h) view; Art face;
 
     /// The pages, for the search.
     public static List<Entry> Pages(Mon m) => pages.Select((p, i) => new Entry { Name = p.name, Sym = p.icon, Say = "System Settings", Group = 1, Act = () => Toggle(m, i, true) }).ToList();
@@ -22,8 +22,16 @@ sealed class SettingsWindow : Surface
     public RECT Inner => new() { L = SX(Pad), T = SY(Pad), R = SX(Pad + Wd), B = SY(Pad + Hg) };
     public override void Destroy() { base.Destroy(); Open = null; Shell.Own(null); Shell.Dock?.Refresh(); }
     public override void Close() { closing = true; Dirty = true; }
-    protected override void Focus(bool on) { if (on) Shell.Own(this); }
+    protected override void Focus(bool on) { if (on) Shell.Own(this); else Ask(0); }
     protected override void Key(int k) { if (k == 27) Close(); }
+    /// New keys are being chosen for a shortcut; until then every key comes here.
+    public bool Asking => ask != 0;
+    void Ask(int id) { if (ask == id) return; ask = id; HotKeys.Update(); Dirty = true; }
+    protected override IntPtr? Message(uint m, IntPtr w, IntPtr l)
+    {
+        if (m == 0x106) return 0; if (m == 0x201) Ask(0); if (ask == 0 || m is not (0x100 or 0x104)) return base.Message(m, w, l); // 0x106: Windows would beep for Alt and a letter
+        int k = HotKeys.With((int)w); if (k != 0) { heard(k); Set.Changed(); } if (k != 0 || w == 27) Ask(0); return 0;
+    }
 
     // ---- frame ----
     protected override void Draw()
@@ -66,6 +74,12 @@ sealed class SettingsWindow : Surface
         Say(y, s); float n = Math.Clamp((v - lo) / (hi - lo), 0, 1), x = X0 + CW - 268, w = 254; if (Slider("sl" + s, x, y + 21, w, ref n)) { set(lo + n * (hi - lo)); Set.Changed(place); } if (a != null) { G.Text(a, x + 4, y + 41, 10.5f, Look.Soft); G.Text(b, x + w - 4, y + 41, 10.5f, Look.Soft, 400, 1); }
     });
     Row Choice(string s, string[] names, int v, Action<int> set, bool place = false) => new(44, y => { Say(y + 2, s); float w = names.Sum(n => G.Wide(n, 12.5f, 500) + 26); int n = v; if (Pick("ch" + s, X0 + CW - w - 12, y + 22, w, names, ref n)) { set(n); Set.Changed(place); } });
+    /// A shortcut: a switch, and a button that waits for other keys.
+    Row Keys(int id, string s, string sub, bool v, Action<bool> set, int keys, Action<int> put)
+    {
+        bool me = ask == id; var on = On(s, v, b => { set(b); HotKeys.Update(); }, me ? "With Ctrl, Alt or Win. Esc to cancel" : HotKeys.Taken.Contains(id) ? "These keys are taken already" : sub);
+        return on with { Draw = y => { on.Draw(y); if (Push("keys" + id, X0 + CW - 222, y + 25, 158, me ? "Press the new keys" : HotKeys.Name(keys), me)) { heard = k => { put(k); set(true); }; Ask(id); } } };
+    }
     /// One of many: a button that opens a list.
     Row Drop(string s, string[] names, int v, Action<int> set) => new(40, y =>
     {
@@ -163,8 +177,8 @@ sealed class SettingsWindow : Surface
     }
     void MissionPage()
     {
-        var o = Set.I; string Sub(int id, string s) => HotKeys.Taken.Contains(id) ? "Another app uses this shortcut already" : s; Row Key(int id, string name, bool v, Action<bool> set, string sub) => On(name, v, b => { set(b); HotKeys.Update(); }, Sub(id, sub));
-        Card(new Row(50, y => { Say(y, "Mission Control", "Shows all open windows side by side"); if (Push("try", X0 + CW - 96, y + 25, 82, "Try It", true)) App.Post(() => Mission.Toggle()); })); Head("Shortcuts"); Card(Key(1, "Mission Control", o.KeyMission, v => o.KeyMission = v, "Ctrl and ↑"), Key(2, "All windows of the app in front", o.KeyApp, v => o.KeyApp = v, "Ctrl and ↓"), Key(3, "Search", o.KeySearch, v => o.KeySearch = v, "Alt and the space bar"));
+        var o = Set.I; Card(new Row(50, y => { Say(y, "Mission Control", "Shows all open windows side by side"); if (Push("try", X0 + CW - 96, y + 25, 82, "Try It", true)) App.Post(() => Mission.Toggle()); })); Head("Shortcuts");
+        Card(Keys(1, "Mission Control", "All open windows", o.KeyMission, v => o.KeyMission = v, o.MissionKeys, k => o.MissionKeys = k), Keys(2, "App windows", "Only those of the app in front", o.KeyApp, v => o.KeyApp = v, o.AppKeys, k => o.AppKeys = k), Keys(3, "Search", "Apps, files, settings and actions", o.KeySearch, v => o.KeySearch = v, o.SearchKeys, k => o.SearchKeys = k)); G.Text("Click the keys to choose others. Nothing happens? Then another app uses them.", X0 + 6, cy - 6, 11.5f, Look.Soft); cy += 14;
         Head("Hot corners"); var names = Corners.Acts.Select(a => a.name).ToArray(); string[] where = ["Top left", "Top right", "Bottom left", "Bottom right"]; Card(where.Select((n, i) => Drop(n, names, o.Corners[i], v => { o.Corners[i] = v; Corners.Update(); })).ToArray()); G.Text("Move the mouse into a corner of the screen and it happens.", X0 + 6, cy, 11.5f, Look.Soft); cy += 24;
     }
     void StagePage()
