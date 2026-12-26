@@ -80,7 +80,7 @@ static unsafe class Stats
         if (asking) return; asking = true;
         Task.Run(() =>
         {
-            var l = new List<(string, long, long)>(); foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable).OrderBy(d => d.Name[0] != Environment.SystemDirectory[0])) try { if (d.IsReady && d.TotalSize > 0) l.Add(($"{(d.VolumeLabel != "" ? d.VolumeLabel : "Drive")} ({d.Name[..2]})", d.TotalFreeSpace, d.TotalSize)); } catch (Exception e) { App.Log("drive: " + e.Message); }
+            var l = new List<(string, long, long)>(); foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable).OrderBy(d => d.Name[0] != Environment.SystemDirectory[0])) try { if (d.IsReady && d.TotalSize > 0) l.Add(($"{(d.VolumeLabel != "" ? d.VolumeLabel : "Local Disk")} ({d.Name[..2]})", d.TotalFreeSpace, d.TotalSize)); } catch (Exception e) { App.Log("drive: " + e.Message); }
             App.Post(() => { asking = false; Drives = l; Board.Touch("storage"); });
         });
     }

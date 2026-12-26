@@ -46,7 +46,7 @@ static unsafe class Desk
             try
             {
             item = Item(h); size = item.Size; item.Closed += (_, _) => { Lost = true; App.Wake(); };
-            pool = Direct3D11CaptureFramePool.CreateFreeThreaded(rt, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, size); pool.FrameArrived += (_, _) => { Fresh = true; App.Wake(); };
+            pool = Direct3D11CaptureFramePool.CreateFreeThreaded(rt, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, size); pool.FrameArrived += (_, _) => { Fresh = true; if (this != wall || Environment.TickCount64 >= next) App.Wake(); };
             ses = pool.CreateCaptureSession(item); ses.IsCursorCaptureEnabled = false; ses.IsBorderRequired = false; Pace(ms); ses.DirtyRegionMode = GraphicsCaptureDirtyRegionMode.ReportOnly; ses.StartCapture();
             }
             catch { ses?.Dispose(); pool?.Dispose(); Still = true; pace = ms; }
@@ -109,12 +109,14 @@ static unsafe class Desk
         GC.Collect(); // the graphics driver's memory is only given back once .NET has cleaned up its wrappers
     }
 
-    /// Picks up new pictures; called on every turn of the main loop.
+    static long next;
+    /// Picks up new pictures; called on every turn of the main loop. A wallpaper that moves is followed 30 times a second, which is enough behind blurred glass.
     public static void Poll()
     {
         if (!on) return; if ((wall == null || wall.Lost) && Environment.TickCount64 >= retry) { retry = Environment.TickCount64 + 3000; wall?.Dispose(); wall = null; Start(); } // Explorer restarts and driver resets land here
         bool any = false, fresh = false; void Take(Cap c, bool moved) { if (c.Poll() | moved && (fresh = true)) foreach (var s in Surface.All) if (s.Live && !(s.Low && c != wall) && (moved || c.Changed.Any(r => N.Hits(s.GlassZone, r)))) any = s.Dirty = true; }
-        if (wall != null) Take(wall, false); if (any) Ground++; foreach (var c in under) { var r = N.Frame(c.H); bool moved = !r.Equals(c.R); c.R = r; Take(c, moved); }
+        long now = Environment.TickCount64; if (wall != null && now >= next) { Take(wall, false); if (any) { Ground++; next = now + 30; } }
+        foreach (var c in under) { var r = N.Frame(c.H); bool moved = !r.Equals(c.R); c.R = r; Take(c, moved); }
         foreach (var c in caps.Values) { if (!N.IsIconic(c.H) && N.Frame(c.H) is { L: > -30000 } r) c.Place = r; if (!under.Contains(c) && c.Poll()) { fresh = true; if (Stage.Waits(c.H)) Stage.Wake(); } }
         if (any) Stamp++; if (fresh) Mission.Wake();
     }

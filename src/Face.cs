@@ -144,7 +144,7 @@ static class Face
         (string name, string icon, float v, Color4 c)[] l = [("CPU", "speedometer", live ? Stats.Cpu : .34f, green), ("GPU", "gamecontroller_fill", live ? Stats.Gpu : .58f, purple), ("Memory", "rectangle_stack_fill", live ? Stats.Mem : .46f, orange), ("Disk", "tray_full_fill", live ? Stats.Disk : .71f, blue)];
         for (int i = 0; i < 4; i++)
         {
-            var (name, icon, v, c) = l[i]; float n = live ? s.Ease("load" + i, v, .7f) : v; if (p.Size == 0) { float cx = x + 45 + i % 2 * 74, cy = y + 43 + i / 2 * 72; G.Circle(cx, cy, 23, c.At(.24f), 6); G.Arc(cx, cy, 23, 0, n, c, 6); G.Text(MathF.Round(v * 100).ToString("0", en), cx, cy, 13, k.Ink, 700, 0); G.Text(name, cx, cy + 35.5f, 10, k.Soft, 600, 0); }
+            var (name, icon, v, c) = l[i]; float n = live ? s.Ease("load" + i, MathF.Round(v * 100) / 100, .4f) : v; if (p.Size == 0) { float cx = x + 45 + i % 2 * 74, cy = y + 43 + i / 2 * 72; G.Circle(cx, cy, 23, c.At(.24f), 6); G.Arc(cx, cy, 23, 0, n, c, 6); G.Text(MathF.Round(v * 100).ToString("0", en), cx, cy, 13, k.Ink, 700, 0); G.Text(name, cx, cy + 35.5f, 10, k.Soft, 600, 0); }
             else { float cw = (344 - 20) / 4f, cx = x + 10 + cw * (i + .5f), cy = y + 58; G.Circle(cx, cy, 29, c.At(.24f), 7); G.Arc(cx, cy, 29, 0, n, c, 7); G.Sym(icon, cx, cy, 20, k.Ink); G.Text(MathF.Round(v * 100).ToString("0", en) + "%", cx, y + 114, 16, k.Ink, 600, 0); G.Text(name, cx, y + 134, 11.5f, k.Soft, 600, 0); }
         }
     }

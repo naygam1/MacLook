@@ -51,6 +51,7 @@ To remove it, turn it off, then delete its folder and **Mac Look** in the Start 
 - If it ever crashes, the Windows taskbar comes back by itself.
 - While a full-screen game runs, it stays out of the way.
 - Your settings stay in its own folder. It only goes online for the weather, and asks for the city you picked.
+- Screen time only counts while its widget is on the desktop, forgets everything the next day, and never leaves your PC.
 - To update, turn it off and unzip the new version over the old one. Your settings stay.
 
 ## Build it yourself

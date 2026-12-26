@@ -130,7 +130,7 @@ static class Board
 
 sealed class Widget : Surface
 {
-    public const int Pad = 34; public readonly Placed P; public readonly Mon On; public Album Pics; readonly float w, h; bool leaving, moving, held; POINT grab, home; long inkAt; float ink = -1, dim;
+    public const int Pad = 34; public readonly Placed P; public readonly Mon On; public Album Pics; readonly float w, h; bool leaving, moving, held; POINT grab, home; long inkAt; int looks; float ink = -1, dim;
     public Widget(Mon on, Mon m, Placed p, bool pop) : base(m, Board.At(on, p).x, Board.At(on, p).y, Face.Sizes[p.Size].w + 2 * Pad, Face.Sizes[p.Size].h + 2 * Pad, true, title: "Widget", low: true)
     {
         P = p; On = on; (w, h) = Face.Sizes[p.Size]; home = new() { X = X, Y = Y }; if (pop) Kick("seen", 0); if (p.Kind == "photos" && p.Arg != "") Pics = new Album(p.Arg, () => Dirty = true);
@@ -139,7 +139,7 @@ sealed class Widget : Surface
     public override void Destroy() { Board.Shown.Remove(this); Pics?.Free(); base.Destroy(); }
     (long, int, int) judged;
     /// The wallpaper or the place has changed since the colour of the text was chosen.
-    public bool Stale => judged != (Desk.Ground, X, Y) && Environment.TickCount64 > inkAt;
+    public bool Stale => judged != (Desk.Ground, X, Y) && Environment.TickCount64 > inkAt + Pause; int Pause => moving || looks < 3 ? 1500 : 5000;
     public void Leave() { leaving = true; Dirty = true; }
     /// Goes to its place; glide = from where it is now.
     public void Place(bool glide = false) { var (x, y) = Board.At(On, P); home = new() { X = On.R.L + (int)MathF.Round(x * Z), Y = On.R.T + (int)MathF.Round(y * Z) }; if (glide) { Kick("gx", X - home.X); Kick("gy", Y - home.Y); Dirty = true; } else if (X != home.X || Y != home.Y) Move(home.X, home.Y); }
@@ -147,11 +147,11 @@ sealed class Widget : Surface
     protected override void Draw()
     {
         var o = Set.I; if (Down || RUp) { if (!Board.Editing) Pop.Down(); held = Down && Over(Pad, Pad, w, h); } if (held && Held && !moving && !o.WidgetLock && Active != "minus" && MathF.Max(MathF.Abs(DragX), MathF.Abs(DragY)) > 5) { moving = true; Active = "move"; N.GetCursorPos(out grab); grab.X -= X; grab.Y -= Y; }
-        if (moving) { if (Held) { N.GetCursorPos(out var c); if (c.X - grab.X != X || c.Y - grab.Y != Y) Move(c.X - grab.X, c.Y - grab.Y); } else { moving = held = false; Active = null; App.Post(() => Board.Drop(this, X, Y)); } } else if (!Held) { float gx = Ease("gx", 0, .34f, .85f), gy = Ease("gy", 0, .34f, .85f); int x = home.X + (int)MathF.Round(gx), y = home.Y + (int)MathF.Round(gy); if (Busy && (x != X || y != Y) || X != home.X && gx == 0 || Y != home.Y && gy == 0) Move(x, y); }
+        if (moving) { if (Held) { N.GetCursorPos(out var c); if (c.X - grab.X != X || c.Y - grab.Y != Y) Move(c.X - grab.X, c.Y - grab.Y); } else { moving = held = false; looks = 0; Active = null; App.Post(() => Board.Drop(this, X, Y)); } } else if (!Held) { float gx = Ease("gx", 0, .34f, .85f), gy = Ease("gy", 0, .34f, .85f); int x = home.X + (int)MathF.Round(gx), y = home.Y + (int)MathF.Round(gy); if (Busy && (x != X || y != Y) || X != home.X && gx == 0 || Y != home.Y && gy == 0) Move(x, y); }
 
         float s = Ease("seen", leaving ? 0 : 1, leaving ? .24f : .42f, leaving ? 1 : .78f), lift = Ease("lift", moving, .2f); if (leaving && s < .02f) { App.Post(Destroy); return; } G.Alpha = Math.Clamp(s * 1.4f, 0, 1) * (1 - .45f * Ease("dim", o.WidgetDim && Shell.Front != null && !Board.Editing && MX < -9000, .4f)); G.Zoom(.7f + .3f * s + .03f * lift - .03f * Ease("press", Held && Active != null && !moving, .16f), Pad + w / 2, Pad + h / 2);
         var (glass, fill, fix) = Face.Plate(P, o.WidgetStyle, true); long now = Environment.TickCount64;
-        var spot = (Desk.Ground, X, Y); if (fix >= 0) (ink, judged) = (fix, spot); else if (ink < 0 || judged != spot && now > inkAt) { judged = spot; inkAt = now + 1500; float l = Desk.Luma(SX(Pad), SY(Pad), w * Z, h * Z, true); ink = ink < 0 ? l > .66f ? 0 : 1 : ink > .5f ? l > .72f ? 0 : 1 : l < .58f ? 1 : 0; dim = Math.Clamp(ink > .5f ? (l - .22f) * .95f : (.92f - l) * 1.1f, 0, .42f); } float v = Ease("ink", ink, .5f); if (fix < 0) glass = glass with { Tint = new(v > .5f ? .04f : 1), TintA = Math.Min(.9f, glass.TintA + Ease("dim2", dim, .5f)) }; // the closer the desktop comes to the colour of the text, the more the glass holds against it
+        var spot = (Desk.Ground, X, Y); if (fix >= 0) (ink, judged) = (fix, spot); else if (ink < 0 || judged != spot && now > inkAt + Pause) { judged = spot; inkAt = now; looks++; float l = Desk.Luma(SX(Pad), SY(Pad), w * Z, h * Z, true); ink = ink < 0 ? l > .66f ? 0 : 1 : ink > .5f ? l > .72f ? 0 : 1 : l < .58f ? 1 : 0; float d = Math.Clamp(ink > .5f ? (l - .22f) * .95f : (.92f - l) * 1.1f, 0, .42f); if (Math.Abs(d - dim) > .06f) dim = d; } float v = Ease("ink", ink, .5f); if (fix < 0) glass = glass with { Tint = new(v > .5f ? .04f : 1), TintA = Math.Min(.9f, glass.TintA + Ease("dim2", dim, .5f)) }; // the closer the desktop comes to the colour of the text, the more the glass holds against it
         if (P.Kind != "photos" || Pics?.Pic == null) G.Glass(Pad, Pad, w, h, Face.R, glass); else G.Box(Pad + 3, Pad + 5, w - 6, h, Face.R, Look.Gray(0, .22f)); if (fill is { } f) G.Fall(Pad, Pad, w, h, Face.R, f.top, f.low); Face.Draw(this, P, new Pen(v), Pad, Pad, true, Pics);
         float e = Ease("edit", Board.Editing && !leaving, .22f); if (e > .01f) { float cx = Pad + 7, cy = Pad + 7; G.Dot(cx, cy + 1, 12.5f * e, Look.Gray(0, .22f)); G.Dot(cx, cy, 12 * e, Look.Gray(.93f)); G.Line(cx - 5 * e, cy, cx + 5 * e, cy, Look.Gray(.15f), 2, true); if (Click("minus", cx - 13, cy - 13, 26, 26)) App.Post(() => Board.Remove(this)); }
         if (RUp) { int x = SX(MX), y = SY(MY); App.Post(() => Menu.Open(this, "widget", Board.Options(this), x, y, 2)); } float z = e > .5f ? 6 : 0; if (!Held) Zone(Pad - z, Pad - z, Pad + w, Pad + h);
