@@ -60,6 +60,7 @@ jobs:
           dotnet publish src/MacLook.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o MacLook/app -v q
           Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           ./.github/keys.ps1 -Exe MacLook/app/MacLook.exe -Out keys *>&1 | Out-File keys.txt -Encoding utf8
+          Get-Process MacLook -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Process -Wait MacLook/app/MacLook.exe -ArgumentList '--shot', "$pwd\keys", 'another'
       - if: always()
         shell: bash
         env:
@@ -67,3 +68,27 @@ jobs:
           TO: results-keys
         run: |
           mkdir -p r && cp -r keys keys.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
+  mem:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          $how = '-c', 'Release', '-r', 'win-x64', '--self-contained', '-p:PublishSingleFile=true', '-p:DebugType=none', '-v', 'q'
+          dotnet publish src/MacLook.csproj @how -o new/app; dotnet publish src/MacLook.csproj @how -p:PublishReadyToRun=true -o ready/app
+          git worktree add old v1.2.1; dotnet publish old/src/MacLook.csproj @how -o before/app
+          Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          ./.github/mem.ps1 -Exe before/app/MacLook.exe, new/app/MacLook.exe, ready/app/MacLook.exe *>&1 | Out-File mem.txt -Encoding utf8
+      - if: always()
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          TO: results-mem
+        run: |
+          mkdir -p r && cp mem.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"

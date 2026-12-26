@@ -43,9 +43,9 @@ sealed class Center : Pop
     {
         G.Glass(x, y, w, h, 25, Look.Panel); var m = Player.Cover; float s = 50; if (m?.Pic != null) G.Icon(m, x + 14, y + 14, s, .18f, new(0), 0, 1, false); else { G.Box(x + 14, y + 14, s, s, 10, Look.Fill(1.3f)); G.Sym("music_note", x + 14 + s / 2, y + 14 + s / 2, 22, Look.Soft); }
         if (Player.Any) { G.Text(Player.Title, x + 14, y + 80, 13, Look.Ink, 600, -1, w - 26); G.Text(Player.By, x + 14, y + 96, 11.5f, Look.Soft, 400, -1, w - 26); } else G.Text("Not Playing", x + 14, y + 86, 13, Look.Soft, 500);
-        float by = y + h - 24, c = x + w / 2; Key("back", "backward_fill", c - 40, by, 17, Player.Previous); Key("play", Player.On ? "pause_fill" : "play_fill", c, by, 22, Player.Toggle); Key("next", "forward_fill", c + 40, by, 17, Player.Next);
+        float by = y + h - 24, c = x + w / 2; Key("back", Player.Left == 2 ? "gobackward_10" : "backward_fill", c - 40, by, 17, Player.Previous, Player.Left > 0); Key("play", Player.On ? "pause_fill" : "play_fill", c, by, 22, Player.Toggle, Player.Can); Key("next", Player.Right == 2 ? "goforward_10" : "forward_fill", c + 40, by, 17, Player.Next, Player.Right > 0);
     }
-    void Key(string id, string icon, float x, float y, float size, Action act) { bool on = Player.Any; if (Click(id, x - 18, y - 18, 36, 36) && on) act(); float p = Ease(id, Active == id && on, .12f); if (p > .01f) G.Dot(x, y, 18, Look.Fill(1.3f * p)); G.Sym(icon, x, y, size * (1 - .1f * p), Look.Ink.At(on ? Look.Ink.A : .3f)); }
+    void Key(string id, string icon, float x, float y, float size, Action act, bool on) { if (Click(id, x - 18, y - 18, 36, 36) && on) act(); float p = Ease(id, Active == id && on, .12f); if (p > .01f) G.Dot(x, y, 18, Look.Fill(1.3f * p)); G.Sym(icon, x, y, size * (1 - .1f * p), Look.Ink.At(on ? Look.Ink.A : .3f)); }
 
     /// The brightness of one monitor, and which one it is if there are more.
     float Light(Lamp l, float x, float y)

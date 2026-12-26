@@ -85,7 +85,7 @@ sealed class Bar : Surface
     void Titles()
     {
         var f = Shell.Front; bool finder = Shell.Finder(f); string name = Shell.NameOf(f); titles.Clear(); titles.Add(("", Logo)); titles.Add((name, () => AppMenu(f, finder, name))); if (!Set.I.Titles || f?.Exe == "") return;
-        titles.Add(("File", () => { var l = new List<MI> { new(finder ? "New Finder Window" : "New Window", () => { if (finder) N.Open("explorer.exe"); else Dock.Launch(Dock.Match(f)?.Launch ?? f.Exe); }) }; if (f != null) { l.Add(null); l.Add(new("Close Window", () => N.PostMessageW(f.H, 0x10, 0, 0))); } return l; }));
+        titles.Add(("File", () => { var l = new List<MI>(); if (finder) l.Add(new("New Finder Window", () => N.Open("explorer.exe"))); else if (!Set.I.Alone.Contains(f.Exe)) l.Add(new("New Window", () => Dock.Another(Dock.Match(f)?.Launch ?? f.Exe, f.Exe))); if (f != null) { if (l.Count > 0) l.Add(null); l.Add(new("Close Window", () => N.PostMessageW(f.H, 0x10, 0, 0))); } return l; }));
         titles.Add(("Edit", () => [new("Undo", () => Press(0x11, 0x5A), "⌃Z"), new("Redo", () => Press(0x11, 0x59), "⌃Y"), null, new("Cut", () => Press(0x11, 0x58), "⌃X"), new("Copy", () => Press(0x11, 0x43), "⌃C"), new("Paste", () => Press(0x11, 0x56), "⌃V"), new("Select All", () => Press(0x11, 0x41), "⌃A")]));
         if (finder) titles.Add(("Go", () => [Go("Home", "shell:Profile"), Go("Desktop", "shell:Desktop"), Go("Documents", "shell:Personal"), Go("Downloads", "shell:Downloads"), Go("Pictures", "shell:My Pictures"), Go("Music", "shell:My Music"), Go("Movies", "shell:My Video"), null, Go("Computer", "shell:MyComputerFolder"), Go("Trash", "shell:RecycleBinFolder")]));
         if (f != null) titles.Add(("Window", () => Windows(f)));
@@ -97,8 +97,8 @@ sealed class Bar : Surface
 
     static List<MI> AppMenu(Win f, bool finder, string name)
     {
-        if (f?.Exe == "") return [new("Quit " + name, () => SettingsWindow.Open?.Close())]; List<Win> Same() => N.Windows().Where(w => f != null && w.Exe == f.Exe).ToList(); var l = new List<MI>();
-        if (f != null) l.Add(new("Hide " + name, () => Same().ForEach(w => Lids.Down(w.H)))); l.Add(new("Hide Others", () => N.Windows().Where(w => w.Exe != f?.Exe).ToList().ForEach(w => Lids.Down(w.H)))); l.Add(new("Show All", () => { foreach (var w in N.Windows().AsEnumerable().Reverse()) if (N.IsIconic(w.H)) N.ShowWindowAsync(w.H, 9); }));
+        if (f?.Exe == "") return [new("Quit " + name, () => SettingsWindow.Open?.Close())]; var all = N.Windows(); List<Win> Same() => N.Windows().Where(w => f != null && w.Exe == f.Exe).ToList(); var l = new List<MI>();
+        if (f != null) l.Add(new("Hide " + name, () => Same().ForEach(w => Lids.Down(w.H)))); l.Add(new("Hide Others", () => N.Windows().Where(w => w.Exe != f?.Exe).ToList().ForEach(w => Lids.Down(w.H)), On: all.Any(w => w.Exe != f?.Exe && !N.IsIconic(w.H)))); l.Add(new("Show All", () => { foreach (var w in N.Windows().AsEnumerable().Reverse()) if (N.IsIconic(w.H)) N.ShowWindowAsync(w.H, 9); }, On: all.Any(w => N.IsIconic(w.H))));
         if (finder) { l.Add(null); l.Add(new("Edit Widgets…", Board.Edit)); l.Add(new("Empty Trash…", () => N.SHEmptyRecycleBinW(0, null, 0), On: N.TrashFull())); } else { l.Add(null); l.Add(new("Quit " + name, () => Same().ForEach(w => N.PostMessageW(w.H, 0x10, 0, 0)))); }
         return l;
     }
@@ -109,7 +109,8 @@ sealed class Bar : Surface
             if (N.IsZoomed(f.H)) N.ShowWindow(f.H, 9); N.GetWindowRect(f.H, out var w); var v = N.Frame(f.H); var a = N.Monitors().OrderByDescending(m => Math.Max(0, Math.Min(m.R.R, v.R) - Math.Max(m.R.L, v.L)) * (long)Math.Max(0, Math.Min(m.R.B, v.B) - Math.Max(m.R.T, v.T))).First().Work; int L = a.L + (int)(a.W * l), T = a.T + (int)(a.H * t), R = a.L + (int)(a.W * r), B = a.T + (int)(a.H * b);
             L -= v.L - w.L; T -= v.T - w.T; R += w.R - v.R; B += w.B - v.B; N.SetWindowPos(f.H, 0, L, T, R - L, B - T, 0x4014); // Windows keeps an invisible border around windows; this makes up for it
         }
-        var l = new List<MI> { new("Minimize", () => Lids.Down(f.H)), new("Zoom", () => N.ShowWindowAsync(f.H, N.IsZoomed(f.H) ? 9 : 3)), null, new("Left Half", () => Put(0, 0, .5f, 1)), new("Right Half", () => Put(.5f, 0, 1, 1)), new("Top Half", () => Put(0, 0, 1, .5f)), new("Bottom Half", () => Put(0, .5f, 1, 1)), null, new("Mission Control", () => Mission.Toggle(), Set.I.KeyMission ? "⌃↑" : ""), new("App Windows", Mission.Front, Set.I.KeyApp ? "⌃↓" : ""), null };
+        long can = N.GetWindowLongPtrW(f.H, -16); bool size = (can & 0x50000) != 0; // a window says itself whether it can be made small, large or another size
+        var l = new List<MI> { new("Minimize", () => Lids.Down(f.H), On: (can & 0x20000) != 0), new("Zoom", () => N.ShowWindowAsync(f.H, N.IsZoomed(f.H) ? 9 : 3), On: (can & 0x10000) != 0), null, new("Left Half", () => Put(0, 0, .5f, 1), On: size), new("Right Half", () => Put(.5f, 0, 1, 1), On: size), new("Top Half", () => Put(0, 0, 1, .5f), On: size), new("Bottom Half", () => Put(0, .5f, 1, 1), On: size), null, new("Mission Control", () => Mission.Toggle(), Set.I.KeyMission ? "⌃↑" : ""), new("App Windows", Mission.Front, Set.I.KeyApp ? "⌃↓" : ""), null };
         foreach (var w in N.Windows().Where(w => w.Exe == f.Exe).Take(12)) l.Add(new(w.Title, () => Dock.Raise(w.H), Tick: w.H == f.H)); if (l[^1] == null) l.RemoveAt(l.Count - 1); return l;
     }
 }

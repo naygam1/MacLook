@@ -175,7 +175,12 @@ sealed class Dock : Surface
     // ---- clicks ----
     public static void Raise(IntPtr h) { if (Stage.Call(h)) return; if (N.IsIconic(h)) { if (Genie.Up(h)) return; N.ShowWindowAsync(h, 9); } N.SetForegroundWindow(h); }
     public static void Launch(string what) { if (what.StartsWith("shell:")) N.Open("explorer.exe", what); else N.Open(what); }
-    void Run(Item i) { if (i.Launch == SettingsApp) { SettingsWindow.Toggle(mon); return; } Launch(i.Launch); if (Set.I.Jump) { i.Jump = 0; i.Jumps = 1; if (i.Wins.Count == 0) i.Waiting = Environment.TickCount64 + 9000; } Dirty = true; }
+    /// One more window for an app that is open. Many apps only have one; "New Window" would do nothing there, so it is not offered again.
+    public static void Another(string what, string exe)
+    {
+        List<IntPtr> Now() => N.Windows().Where(w => w.Exe == exe).Select(w => w.H).ToList(); var had = Now(); Launch(what); App.After("another", 8000, () => { var l = Now(); if (l.Count > 0 && l.All(had.Contains) && Set.I.Alone.Add(exe)) Set.Changed(); });
+    }
+    void Run(Item i) { if (i.Launch == SettingsApp) { SettingsWindow.Toggle(mon); return; } if (i.Wins.Count > 0) Another(i.Launch, i.Wins[0].Exe); else Launch(i.Launch); if (Set.I.Jump) { i.Jump = 0; i.Jumps = 1; if (i.Wins.Count == 0) i.Waiting = Environment.TickCount64 + 9000; } Dirty = true; }
     void Clicked(Item i)
     {
         Refresh(); if (i.Launch == SettingsApp || i.Wins.Count == 0) { Run(i); return; } var front = N.GetForegroundWindow(); bool mine = i.Wins.Any(w => w.H == front);
@@ -185,7 +190,7 @@ sealed class Dock : Surface
     {
         Refresh(); if (i.Launch == SettingsApp) return [new("Open", () => Run(i)), new(i.Pin ? "Remove from Dock" : "Keep in Dock", () => { i.Pin = !i.Pin; Save(); Refresh(); })];
         var l = new List<MI>(); foreach (var w in i.Wins.Take(10)) l.Add(new(w.Title, () => Raise(w.H), Tick: w.H == N.GetForegroundWindow())); if (i.Wins.Count(w => !N.IsIconic(w.H)) > 1) { l.Add(null); l.Add(new("Show All Windows", () => Mission.Toggle(i))); } if (l.Count > 0) l.Add(null);
-        l.Add(new(i.Wins.Count > 0 ? "New Window" : "Open", () => Run(i))); l.Add(null); if (i.Name != "Finder") l.Add(new(i.Pin ? "Remove from Dock" : "Keep in Dock", () => { i.Pin = !i.Pin; Save(); Refresh(); })); if (File.Exists(i.Exe)) l.Add(new("Show in Finder", () => N.Open("explorer.exe", $"/select,\"{i.Exe}\"")));
+        if (i.Wins.Count == 0 || i.Name == "Finder" || !Set.I.Alone.Contains(i.Wins[0].Exe)) { l.Add(new(i.Wins.Count > 0 ? "New Window" : "Open", () => Run(i))); l.Add(null); } if (i.Name != "Finder") l.Add(new(i.Pin ? "Remove from Dock" : "Keep in Dock", () => { i.Pin = !i.Pin; Save(); Refresh(); })); if (File.Exists(i.Exe)) l.Add(new("Show in Finder", () => N.Open("explorer.exe", $"/select,\"{i.Exe}\"")));
         l.Add(new("Change Icon…", () => Files.PickIcon(i.Name, Reload))); if (File.Exists(OwnIcon(i.Name))) l.Add(new("Use Original Icon", () => { File.Delete(OwnIcon(i.Name)); Art.Forget(i.Name); Reload(); }));
         if (i.Wins.Count > 0) { l.Add(null); l.Add(new("Hide", () => i.Wins.ForEach(w => Lids.Down(w.H)))); l.Add(new("Quit", () => i.Wins.ForEach(w => N.PostMessageW(w.H, 0x10, 0, 0)))); }
         return l;

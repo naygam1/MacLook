@@ -7,7 +7,7 @@ sealed class SettingsWindow : Surface
 {
     public static SettingsWindow Open; const int Pad = 44, Wd = 790, Hg = 640, Side = 212, CW = 512; const float X0 = Pad + Side + 30, Top = Pad + 56; static readonly (string name, string icon)[] pages = [("Appearance", "paintbrush_fill"), ("Dock", "rectangle_dock"), ("Menu Bar", "macwindow"), ("Icons", "app_fill"), ("Widgets", "square_grid_2x2_fill"), ("Mission Control", "rectangle_3_offgrid"), ("Stage Manager", "sidebar_left"), ("Control Center", "slider_horizontal_3"), ("General", "gear_alt_fill")];
     static readonly uint[] tints = [0x007AFF, 0x5E5CE6, 0xAF52DE, 0xFF2D55, 0xFF3B30, 0xFF9500, 0xFFCC00, 0x34C759, 0x30B0C7, 0x8E8E93];
-    int page, shown = -1; readonly Mon mon; float scroll, tall, cy; bool closing, hiding, reset; string edit = "", app = "Finder"; int ask; bool got; Action<int> heard; POINT grab; bool moving; (float x, float y, float w, float h) view; Art face;
+    int page, shown = -1; readonly Mon mon; float scroll, tall, cy; bool closing, hiding, reset; string edit = "", app = "Finder"; int ask; bool got; Action<int> heard; POINT grab; bool moving; (bool focus, bool mic, bool pick) can; (float x, float y, float w, float h) view; Art face;
 
     /// The pages, for the search.
     public static List<Entry> Pages(Mon m) => pages.Select((p, i) => new Entry { Name = p.name, Sym = p.icon, Say = "System Settings", Group = 1, Act = () => Toggle(m, i, true) }).ToList();
@@ -38,7 +38,7 @@ sealed class SettingsWindow : Surface
     protected override void Draw()
     {
         bool away = closing || hiding; float s = Ease("seen", away ? 0 : 1, away ? .18f : .34f, away ? 1 : .86f, App.Shots ? 1 : 0); if (away && s < .02f) { if (closing) App.Post(Destroy); else App.Post(() => { if (hiding) Show(false); }); return; }
-        if (shown != page) { shown = page; scroll = 0; Kick("scroll", 0); Kick("page", 0); edit = ""; } G.Alpha = Math.Clamp(s * 1.4f, 0, 1); G.Zoom(.94f + .06f * s, Pad + Wd / 2f, Pad + Hg / 2f); bool dark = Look.Dark;
+        if (shown != page) { shown = page; scroll = 0; Kick("scroll", 0); Kick("page", 0); edit = ""; can = (Hw.Quiet != null, Hw.HasMic, Hw.Speakers().Count > 1); } G.Alpha = Math.Clamp(s * 1.4f, 0, 1); G.Zoom(.94f + .06f * s, Pad + Wd / 2f, Pad + Hg / 2f); bool dark = Look.Dark;
         G.Glass(Pad, Pad, Wd, Hg, 26, new(new(dark ? .115f : .965f), 1, 8, 0, 0, 1, dark ? .30f : .5f, .50f)); G.Glass(Pad + 8, Pad + 8, Side, Hg - 16, 19, Look.Panel with { Shadow = .10f, TintA = MathF.Max(.62f, Look.Panel.TintA) }); Move0();
 
         for (int i = 0; i < pages.Length; i++)
@@ -66,7 +66,7 @@ sealed class SettingsWindow : Surface
     void Head(string s) { G.Text(s, X0 + 6, cy + 12, 13, Look.Ink, 600); cy += 30; }
     void Card(params Row[] rows)
     {
-        float h = rows.Sum(r => r.H); G.Box(X0, cy, CW, h, 14, Look.Dark ? Look.Gray(1, .055f) : Look.Gray(0, .035f)); float y = cy; for (int i = 0; i < rows.Length; i++) { if (i > 0) G.Box(X0 + 14, y, CW - 28, 1, 0, Look.Line.At(Look.Line.A * .75f)); if (y < Pad + Hg && y + rows[i].H > Top) rows[i].Draw(y); y += rows[i].H; } cy = y + 20;
+        rows = rows.Where(r => r.Draw != null).ToArray(); float h = rows.Sum(r => r.H); G.Box(X0, cy, CW, h, 14, Look.Dark ? Look.Gray(1, .055f) : Look.Gray(0, .035f)); float y = cy; for (int i = 0; i < rows.Length; i++) { if (i > 0) G.Box(X0 + 14, y, CW - 28, 1, 0, Look.Line.At(Look.Line.A * .75f)); if (y < Pad + Hg && y + rows[i].H > Top) rows[i].Draw(y); y += rows[i].H; } cy = y + 20;
     }
     void Say(float y, string s, string sub = null) { if (sub == null) G.Text(s, X0 + 14, y + 20, 13, Look.Ink, 400); else { G.Text(s, X0 + 14, y + 17, 13, Look.Ink, 400); G.Text(sub, X0 + 14, y + 34, 11.5f, Look.Soft, 400, -1, CW - 90); } }
     Row On(string s, bool v, Action<bool> set, string sub = null, bool place = false) => new(sub == null ? 40 : 50, y => { Say(y, s, sub); if (Switch("on" + s, X0 + CW - 52, y + (sub == null ? 20 : 25), v)) { set(!v); Set.Changed(place); } });
@@ -147,7 +147,7 @@ sealed class SettingsWindow : Surface
 
     void DockPage()
     {
-        var o = Set.I; Card(Slide("Size", o.DockSize, 28, 80, v => { o.DockSize = MathF.Round(v); }, "Small", "Large", true), On("Magnification", o.Magnify, v => o.Magnify = v), Slide("Magnified size", o.DockMag, 40, 150, v => o.DockMag = v, "Small", "Large"), Choice("Position on screen", ["Left", "Bottom", "Right"], o.Side switch { 1 => 0, 0 => 1, _ => 2 }, v => { o.Side = v switch { 0 => 1, 1 => 0, _ => 2 }; App.Post(Shell.Build); }), On("Automatically hide the dock", o.DockHide, v => o.DockHide = v, place: true));
+        var o = Set.I; Card(Slide("Size", o.DockSize, 28, 80, v => { o.DockSize = MathF.Round(v); }, "Small", "Large", true), On("Magnification", o.Magnify, v => o.Magnify = v), o.Magnify ? Slide("Magnified size", o.DockMag, 40, 150, v => o.DockMag = v, "Small", "Large") : default, Choice("Position on screen", ["Left", "Bottom", "Right"], o.Side switch { 1 => 0, 0 => 1, _ => 2 }, v => { o.Side = v switch { 0 => 1, 1 => 0, _ => 2 }; App.Post(Shell.Build); }), On("Automatically hide the dock", o.DockHide, v => o.DockHide = v, place: true));
         Head("Shape"); Card(Slide("Space between icons", o.DockGap, .06f, .80f, v => o.DockGap = v), Slide("Round corners", o.DockRound, .08f, .5f, v => o.DockRound = v, "Square", "Round"), Slide("Distance from the edge", o.DockEdge, 0, 30, v => o.DockEdge = MathF.Round(v), null, null, true), Colors("Color", o.DockTint, tints, c => o.DockTint = c, true));
         Head("Windows"); Card(On("Genie effect when a window is minimized", o.Genie, v => o.Genie = v)); Head("Icons"); Card(On("Bounce when an app opens", o.Jump, v => o.Jump = v), On("Dots under open apps", o.Dots, v => o.Dots = v), On("Names when you point at an icon", o.Labels, v => o.Labels = v), On("Show Apps", o.ShowApps, v => { o.ShowApps = v; Shell.Dock.Refresh(); }), On("Show Trash", o.ShowTrash, v => { o.ShowTrash = v; Shell.Dock.Refresh(); }));
         G.Text("Drag icons in the dock to move them, or out of it to remove them.", X0 + 6, cy, 11.5f, Look.Soft); cy += 24;
@@ -172,7 +172,7 @@ sealed class SettingsWindow : Surface
     }
     void WidgetPage()
     {
-        var o = Set.I; void Again() => App.After("board", 250, Board.Build); Card(On("Widgets on the desktop", o.Widgets, v => { o.Widgets = v; Again(); }), new Row(50, y => { Say(y, "Edit widgets", "Add new ones, move them, take them away"); if (Push("edit", X0 + CW - 112, y + 25, 98, "Edit…", true)) App.Post(Board.Edit); }));
+        var o = Set.I; void Again() => App.After("board", 250, Board.Build); Card(On("Widgets on the desktop", o.Widgets, v => { o.Widgets = v; Again(); }), new Row(50, y => { Say(y, "Edit widgets", "Add new ones, move them, take them away"); if (Push("edit", X0 + CW - 112, y + 25, 98, "Edit…", true)) App.Post(Board.Edit); })); if (!o.Widgets) return;
         Head("Look"); Card(Choice("Style", ["Clear", "Frosted", "Solid"], o.WidgetStyle, v => o.WidgetStyle = v), Slide("Size", o.WidgetSize, .7f, 1.4f, v => { o.WidgetSize = MathF.Round(v * 20) / 20; Again(); }, "Small", "Large"), On("Fade while you use an app", o.WidgetDim, v => o.WidgetDim = v)); Head("More"); Card(On("Lock their places", o.WidgetLock, v => o.WidgetLock = v), Choice("Temperature", ["°C", "°F"], Weather.F ? 1 : 0, v => o.Fahrenheit = v == 1));
         G.Text("Right-click a widget for its size, its city and more.", X0 + 6, cy, 11.5f, Look.Soft); cy += 24;
     }
@@ -184,12 +184,12 @@ sealed class SettingsWindow : Surface
     }
     void StagePage()
     {
-        var o = Set.I; Card(On("Stage Manager", o.Stage, v => App.Post(() => Stage.Switch(v)), "One app in the middle, the others wait at the side")); Head("Waiting apps"); Card(On("Always show them", !o.StageHide, v => o.StageHide = !v, "Off: they come out when the mouse stays at the edge", true));
+        var o = Set.I; Card(On("Stage Manager", o.Stage, v => App.Post(() => Stage.Switch(v)), "One app in the middle, the others wait at the side")); if (o.Stage) { Head("Waiting apps"); Card(On("Always show them", !o.StageHide, v => o.StageHide = !v, "Off: they come out when the mouse stays at the edge", true)); }
         foreach (var s in new[] { "Click a waiting app to switch to it.", "Drag it into the middle to use it together with the app you have open.", "Drag a window onto the waiting apps to put it away.", "Click the desktop to move everything aside." }) { G.Text(s, X0 + 6, cy, 11.5f, Look.Soft); cy += 18; } cy += 6;
     }
     void CenterPage()
     {
-        var o = Set.I; Card(On("Focus", o.Focus, v => o.Focus = v, "Silences notifications"), On("Dark Mode", o.DarkMode, v => o.DarkMode = v), On("Stage Manager", o.StageTile, v => o.StageTile = v), On("Microphone", o.Mic, v => o.Mic = v, "Mutes it for every app"), On("Screenshot", o.Screenshot, v => o.Screenshot = v, "Saved in Pictures, Screenshots"), On("Screen recording", o.Recording, v => o.Recording = v, "With sound. Saved in Videos, Screen Recordings"), On("Now Playing", o.Media, v => o.Media = v), On("Display", o.Display, v => o.Display = v, "Brightness, for monitors that allow it"), On("Sound", o.Sound, v => o.Sound = v), On("Choose between speakers", o.Speakers, v => o.Speakers = v));
+        var o = Set.I; Card(can.focus ? On("Focus", o.Focus, v => o.Focus = v, "Silences notifications") : default, On("Dark Mode", o.DarkMode, v => o.DarkMode = v), On("Stage Manager", o.StageTile, v => o.StageTile = v), can.mic ? On("Microphone", o.Mic, v => o.Mic = v, "Mutes it for every app") : default, On("Screenshot", o.Screenshot, v => o.Screenshot = v, "Saved in Pictures, Screenshots"), On("Screen recording", o.Recording, v => o.Recording = v, "With sound. Saved in Videos, Screen Recordings"), On("Now Playing", o.Media, v => o.Media = v), On("Display", o.Display, v => o.Display = v, "Brightness, for monitors that allow it"), On("Sound", o.Sound, v => o.Sound = v), o.Sound && can.pick ? On("Choose between speakers", o.Speakers, v => o.Speakers = v) : default);
     }
     void General()
     {
