@@ -188,7 +188,7 @@ sealed class SettingsWindow : Surface
     }
     void CenterPage()
     {
-        var o = Set.I; Card(On("Focus", o.Focus, v => o.Focus = v, "Silences notifications"), On("Dark Mode", o.DarkMode, v => o.DarkMode = v), On("Stage Manager", o.StageTile, v => o.StageTile = v), On("Microphone", o.Mic, v => o.Mic = v, "Mutes it for every app"), On("Screenshot", o.Screenshot, v => o.Screenshot = v, "Saved in Pictures, Screenshots"), On("Screen recording", o.Recording, v => o.Recording = v, "With sound. Saved in Videos, Screen Recordings"), On("Now Playing", o.Media, v => o.Media = v), On("Sound", o.Sound, v => o.Sound = v), On("Choose between speakers", o.Speakers, v => o.Speakers = v));
+        var o = Set.I; Card(On("Focus", o.Focus, v => o.Focus = v, "Silences notifications"), On("Dark Mode", o.DarkMode, v => o.DarkMode = v), On("Stage Manager", o.StageTile, v => o.StageTile = v), On("Microphone", o.Mic, v => o.Mic = v, "Mutes it for every app"), On("Screenshot", o.Screenshot, v => o.Screenshot = v, "Saved in Pictures, Screenshots"), On("Screen recording", o.Recording, v => o.Recording = v, "With sound. Saved in Videos, Screen Recordings"), On("Now Playing", o.Media, v => o.Media = v), On("Display", o.Display, v => o.Display = v, "Brightness, for monitors that allow it"), On("Sound", o.Sound, v => o.Sound = v), On("Choose between speakers", o.Speakers, v => o.Speakers = v));
     }
     void General()
     {
