@@ -17,6 +17,8 @@ center and a search that finds everything. One small program, and when you turn 
 - **Widgets:** clock, calendar, weather, system, music, reminders, photos and more.
 - **Settings:** change the glass, colors, icons, sizes and shortcuts.
 
+![Stage Manager: one app in the middle, the others wait at the side](docs/stage.jpg)
+
 ![The control center in dark mode](docs/controls.jpg)
 
 ![The search](docs/search.jpg)
