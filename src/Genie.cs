@@ -66,12 +66,12 @@ sealed class Genie : Surface
     // ---- windows that change places, for Stage Manager ----
     /// From, To = the four corners of a picture on the screen in pixels. S0, S1 = its size at both ends without being turned. R0, R1 = how round its corners are.
     public sealed class Trip { public Tex Pic; public Vector2[] From, To; public Vector2 S0, S1; public float R0, R1; }
-    const float Span = .45f; static List<Trip> trips = []; static Action start, end; static float run, gone; static long there, last, worst; static int shown; static bool carried;
+    const float Span = .45f; static List<Trip> trips = []; static Action start, end; static float run, gone; static long there; static bool carried;
     public static bool Cards => end != null || carried;
     /// first = the pictures lie over the real windows now, so those can change their order. arrived = the pictures are in their places.
     public static void Send(List<Trip> l, Action first, Action arrived)
     {
-        Land(); if (one == null || l.Count == 0) { foreach (var t in l) t.Pic.Dispose(); first(); arrived(); return; } trips = l; start = first; end = arrived; run = -.035f; gone = there = 0; shown = 0; worst = 0; Cover(); Lights.Follow();
+        Land(); if (one == null || l.Count == 0) { foreach (var t in l) t.Pic.Dispose(); first(); arrived(); return; } trips = l; start = first; end = arrived; run = -.035f; gone = there = 0; Cover(); Lights.Follow();
     }
     /// Pictures that hang on the mouse: To is where they belong now.
     public static void Carry(List<Trip> l) { if (trips == l) { one.Dirty = true; return; } Land(); trips = l; carried = true; run = gone = 0; Cover(); }
@@ -81,9 +81,8 @@ sealed class Genie : Surface
     static void Do(ref Action a) { var b = a; a = null; b?.Invoke(); }
     static void Step()
     {
-        long tick = System.Diagnostics.Stopwatch.GetTimestamp(); if (shown++ > 0) worst = Math.Max(worst, tick - last); last = tick;
         var l = trips; run += Dt0; if (carried) return; if (start != null && run >= 0) App.Post(() => { if (trips == l) Do(ref start); });
-        if (end != null && run >= Span) App.Post(() => { if (trips != l || end == null) return; Do(ref start); there = Environment.TickCount64; App.Log($"~ flight: {shown} pictures, longest wait {worst * 1000 / System.Diagnostics.Stopwatch.Frequency} ms"); Do(ref end); Lights.Follow(); }); else if (end == null && Environment.TickCount64 - there > 50 && (gone += Dt0 / .10f) >= 1) Drop();
+        if (end != null && run >= Span) App.Post(() => { if (trips != l || end == null) return; Do(ref start); there = Environment.TickCount64; Do(ref end); Lights.Follow(); }); else if (end == null && Environment.TickCount64 - there > 50 && (gone += Dt0 / .10f) >= 1) Drop();
     }
     static float Dt0 => one.Dt;
 
