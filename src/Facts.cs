@@ -65,6 +65,25 @@ static unsafe class Stats
     [DllImport("pdh.dll")] static extern int PdhOpenQueryW(IntPtr s, IntPtr u, out IntPtr q); [DllImport("pdh.dll")] static extern int PdhCollectQueryData(IntPtr q);
     [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhAddEnglishCounterW(IntPtr q, string path, IntPtr u, out IntPtr c);
     [DllImport("pdh.dll")] static extern int PdhGetFormattedCounterArrayW(IntPtr c, uint f, ref uint size, out uint n, ITEM* i); [StructLayout(LayoutKind.Sequential)] struct ITEM { public char* name; public uint status; public double v; }
+    [DllImport("iphlpapi.dll")] static extern int GetBestInterface(uint to, out uint index); [DllImport("iphlpapi.dll")] static extern int GetIfEntry2(byte* row);
+    /// What goes through the connection to the internet, in bytes per second: the last ones, the newest at the end.
+    public static readonly List<(float down, float up)> Net = new(); public static bool Online = true; static long down0, up0, net0; static uint way;
+    public static void Traffic()
+    {
+        byte* r = stackalloc byte[1352]; new Span<byte>(r, 1352).Clear(); long now = Environment.TickCount64; Online = GetBestInterface(0x08080808, out uint i) == 0; *(uint*)(r + 8) = i; if (!Online || GetIfEntry2(r) != 0) { Online = false; net0 = 0; return; } long down = *(long*)(r + 1208), up = *(long*)(r + 1280);
+        if (net0 != 0 && way == i && now - net0 is > 200 and < 5000) { float t = (now - net0) / 1000f; Net.Add((Math.Max(0, down - down0) / t, Math.Max(0, up - up0) / t)); if (Net.Count > 40) Net.RemoveAt(0); } (down0, up0, net0, way) = (down, up, now, i);
+    }
+    /// The drives of this PC, the one with Windows first.
+    public static List<(string name, long free, long all)> Drives = new(); static bool asking;
+    public static void Room()
+    {
+        if (asking) return; asking = true;
+        Task.Run(() =>
+        {
+            var l = new List<(string, long, long)>(); foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable).OrderBy(d => d.Name[0] != Environment.SystemDirectory[0])) try { if (d.IsReady && d.TotalSize > 0) l.Add(($"{(d.VolumeLabel != "" ? d.VolumeLabel : "Drive")} ({d.Name[..2]})", d.TotalFreeSpace, d.TotalSize)); } catch (Exception e) { App.Log("drive: " + e.Message); }
+            App.Post(() => { asking = false; Drives = l; Board.Touch("storage"); });
+        });
+    }
     public static float Cpu, Gpu, Mem, Disk; static bool busy; static long idle0, all0; static IntPtr query, gpu;
 
     /// Asking takes some milliseconds, so it is done next to the drawing.
@@ -111,4 +130,27 @@ static class Photo
         using var f = File.OpenRead(file); var d = await BitmapDecoder.CreateAsync(f.AsRandomAccessStream()); float k = Math.Min(1, most / (float)Math.Max(d.PixelWidth, d.PixelHeight)); uint w = Math.Max(1, (uint)(d.PixelWidth * k)), h = Math.Max(1, (uint)(d.PixelHeight * k)); bool turned = d.OrientedPixelWidth != d.PixelWidth;
         var p = await d.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, new BitmapTransform { ScaledWidth = w, ScaledHeight = h, InterpolationMode = BitmapInterpolationMode.Fant }, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb); return (p.DetachPixelData(), (int)(turned ? h : w), (int)(turned ? w : h));
     }
+}
+
+/// How long each app was in front today. It counts only while its widget is on the desktop, stays on this PC, and starts again every day.
+static class Spent
+{
+    [StructLayout(LayoutKind.Sequential)] struct LAST { public int cb; public uint at; } [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LAST l); [DllImport("powrprof.dll")] static extern int CallNtPowerInformation(int what, IntPtr a, int an, out uint state, int n);
+    public sealed class Use { public int S; public string From = ""; [System.Text.Json.Serialization.JsonIgnore] public Art Pic; } public sealed class Day { public string On = ""; public int[] Hours = new int[24]; public Dictionary<string, Use> Apps = new(); }
+    public const int Step = 5; static Day it; static int count; static string File0 => Path.Combine(App.Home, "screentime.json"); static readonly JsonSerializerOptions how = new() { IncludeFields = true };
+    public static Day Today
+    {
+        get { var d = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); if (it == null && !App.Shots) try { if (File.Exists(File0)) it = JsonSerializer.Deserialize<Day>(File.ReadAllText(File0), how); if (it?.Hours?.Length != 24 || it.Apps == null) it = null; } catch (Exception e) { App.Log(e); } if (it?.On != d) it = new Day { On = d }; return it; }
+    }
+    /// Someone is there: keys or mouse in the last five minutes, a full screen, or a video that keeps the screen on.
+    static bool Here()
+    {
+        var l = new LAST { cb = 8 }; GetLastInputInfo(ref l); if (unchecked((uint)Environment.TickCount - l.at) < 300_000 || Shell.Gaming) return true; Player.Look(); return Player.On && CallNtPowerInformation(16, 0, 0, out uint state, 4) == 0 && (state & 2) != 0;
+    }
+    public static void Count()
+    {
+        if (!Here() || N.Class(N.GetForegroundWindow()) == "Windows.UI.Core.CoreWindow") return; Add(Shell.NameOf(Shell.Front), Shell.Front is not { } w ? "" : w.Id?.Contains('!') == true ? @"shell:AppsFolder\" + w.Id : w.Exe); // that one is the lock screen
+        if (++count % 12 == 0) { var t = File0 + ".new"; File.WriteAllText(t, JsonSerializer.Serialize(it, how)); File.Move(t, File0, true); Board.Touch("screentime"); }
+    }
+    public static void Add(string app, string from) { var d = Today; d.Hours[DateTime.Now.Hour] += Step; if (!d.Apps.TryGetValue(app, out var u)) d.Apps[app] = u = new Use { From = from }; u.S += Step; }
 }

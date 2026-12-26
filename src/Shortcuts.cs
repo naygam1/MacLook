@@ -10,6 +10,7 @@ static class HotKeys
     /// Shortcuts that another app has taken.
     public static readonly HashSet<int> Taken = new();
     public static void Put(int id, bool on, uint mod, uint key, Action act) { UnregisterHotKey(0, id); acts.Remove(id); Taken.Remove(id); if (!on) return; if (RegisterHotKey(0, id, mod | 0x4000, key)) acts[id] = act; else Taken.Add(id); }
+    public static bool Down(int k) => GetKeyState(k) < 0;
     public static void Hit(int id) { if (acts.TryGetValue(id, out var a)) a(); }
     /// This key and the ones held down with it, or 0 if that is needed for typing.
     public static int With(int k)

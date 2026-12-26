@@ -30,6 +30,7 @@ static class Face
         {
             case "clock": Clock(p, k, x, y, live); break; case "world": World(p, k, x, y); break; case "calendar": Calendar(p, k, x, y); break; case "weather": Sky(s, p, k, x, y, w, live); break; case "music": Music(s, p, k, x, y, live); break;
             case "reminders": Todos(s, p, k, x, y, w, h, live); break; case "system": Load(s, p, k, x, y, live); break; case "photos": Photos(s, p, k, x, y, w, h, live, pics); break; case "battery": Power(k, x, y); break;
+            case "notes": Note(s, p, k, x, y, w, h, live); break; case "timer": Timer(s, p, k, x, y, live); break; case "screentime": Spend(p, k, x, y, live); break; case "network": Traffic(s, p, k, x, y, w, live); break; case "storage": Drives(p, k, x, y, live); break;
         }
     }
     /// What a widget says that first needs something from him.
@@ -38,7 +39,11 @@ static class Face
         G.Sym(icon, x + w / 2, y + h / 2 - 34, 30, k.Soft); G.Text(text, x + w / 2, y + h / 2 - 2, 13, k.Ink, 600, 0, w - 20); float bw = G.Wide(button, 12.5f, 600) + 26, bx = x + (w - bw) / 2, by = y + h / 2 + 18; bool over = live && s.Over(bx, by, bw, 27); G.Box(bx, by, bw, 27, 13.5f, k.Fill(over ? 1.8f : 1.2f)); G.Text(button, x + w / 2, by + 13, 12.5f, k.Ink, 600, 0); return live && s.Click("fill", bx, by, bw, 27);
     }
 
+    public static Color4 Gold(bool dark) => dark ? yellow : Look.C(0x8F6900);
+
     // ---- time ----
+    /// Numbers that stay where they are while they change.
+    static void Digits(string t, float x, float y, float size, Color4 c, int weight) { float d = G.Wide("0", size, weight), n = G.Wide(":", size, weight) + size * .06f; x -= t.Sum(ch => ch == ':' ? n : d) / 2; foreach (var ch in t) { float w = ch == ':' ? n : d; G.Text(ch.ToString(), x + w / 2, ch == ':' ? y - size * .05f : y, size, c, weight, 0); x += w; } }
     static void Hands(float x, float y, float r, DateTime t, Color4 ink, float size, bool seconds)
     {
         void Hand(double turn, float len, float thick) { float a = (float)(turn * Math.Tau), sx = MathF.Sin(a), sy = -MathF.Cos(a), neck = r * .17f; G.Line(x, y, x + sx * neck, y + sy * neck, ink, thick * .42f); G.Line(x + sx * neck, y + sy * neck, x + sx * len, y + sy * len, ink, thick, true); }
@@ -47,7 +52,8 @@ static class Face
     }
     static void Clock(Placed p, Pen k, float x, float y, bool live)
     {
-        var c = City.From(p.Arg); float cx = x + 82, cy = y + 82, r = 69; G.Dot(cx, cy, r, k.Fill(.75f)); for (int i = 0; i < 60; i++) { float a = i * MathF.Tau / 60, sx = MathF.Sin(a), sy = -MathF.Cos(a); bool five = i % 5 == 0; G.Line(cx + sx * (r - 3), cy + sy * (r - 3), cx + sx * (r - (five ? 8.5f : 6.5f)), cy + sy * (r - (five ? 8.5f : 6.5f)), five ? k.Ink : k.Soft.At(k.Soft.A * .55f), five ? 1.9f : 1, true); }
+        var c = City.From(p.Arg); if (p.Size > 0) { var t = live ? c?.Time ?? DateTime.Now : DateTime.Today.AddHours(10).AddMinutes(9); G.Text(t.ToString(Set.I.H24 ? "HH:mm" : "h:mm", en), x + 172, y + 71, 88, k.Ink, 300, 0); G.Text(t.ToString("dddd, MMMM d", en) + (c != null ? "  ·  " + c.Name : ""), x + 172, y + 133, 15, k.Soft, 600, 0, 312); return; }
+        float cx = x + 82, cy = y + 82, r = 69; G.Dot(cx, cy, r, k.Fill(.75f)); for (int i = 0; i < 60; i++) { float a = i * MathF.Tau / 60, sx = MathF.Sin(a), sy = -MathF.Cos(a); bool five = i % 5 == 0; G.Line(cx + sx * (r - 3), cy + sy * (r - 3), cx + sx * (r - (five ? 8.5f : 6.5f)), cy + sy * (r - (five ? 8.5f : 6.5f)), five ? k.Ink : k.Soft.At(k.Soft.A * .55f), five ? 1.9f : 1, true); }
         for (int i = 1; i <= 12; i++) { float a = i * MathF.Tau / 12; G.Text(i.ToString(), cx + MathF.Sin(a) * (r - 19), cy - MathF.Cos(a) * (r - 19), 14, k.Ink, 600, 0); } if (c != null) G.Text(c.Name, cx, cy + 25, 9.5f, k.Soft, 600, 0, 70); Hands(cx, cy, r, live ? c?.Time ?? DateTime.Now : DateTime.Today.AddHours(10).AddMinutes(9).AddSeconds(32), k.Ink, 5.2f, !live || Board.Sweeping);
     }
     public static readonly string Cities = "New York|40.71|-74.01|America/New_York;London|51.51|-0.13|Europe/London;Tokyo|35.69|139.69|Asia/Tokyo;Sydney|-33.87|151.21|Australia/Sydney";
@@ -145,6 +151,57 @@ static class Face
     static void Power(Pen k, float x, float y)
     {
         float v = Battery.Full, cx = x + 82, cy = y + 70; var c = Battery.Charging || v > .2f ? green : red; G.Circle(cx, cy, 44, c.At(.24f), 9); G.Arc(cx, cy, 44, 0, v, c, 9); G.Text(MathF.Round(v * 100).ToString("0", en) + "%", cx + 1, cy + (Battery.Charging ? 5 : 0), 20, k.Ink, 700, 0); if (Battery.Charging) G.Sym("bolt_fill", cx, cy - 15, 13, k.Ink); int m = Battery.Left; G.Text(Battery.Charging ? "Charging" : Battery.Plugged ? "Plugged in" : m > 0 ? $"{m / 60}:{m % 60:00} left" : "Battery", cx, y + 138, 12, k.Soft, 600, 0);
+    }
+
+    // ---- notes ----
+    static void Note(Surface s, Placed p, Pen k, float x, float y, float w, float h, bool live)
+    {
+        string t = live ? p.Arg : "Weekend\nFilm the sunset at the beach\nTry the new ramen place\nCall grandma"; var gold = Gold(k.Dark); G.Sym("square_pencil", x + 24, y + 25, 15, gold); G.Text("Notes", x + 37, y + 25.5f, 13, gold, 700);
+        if (t.Trim() == "") G.Text("Click to write", x + 17, y + 54, 13, k.Soft, 500); else { float size = h > 200 ? 14.5f : 13, room = MathF.Floor((h - 54) / size / G.Spread) * size * G.Spread; using var l = G.Page(t, size, w - 34); bool more = l.Metrics.Height > room + 1; if (more) G.Clip(new(x, y + 44, w, room)); G.Page(l, x + 17, y + 44, k.Ink); if (more) { G.Clip(null); G.Text("…", x + w - 17, y + h - 16, 16, k.Soft, 700, 1); } } if (live && !Board.Editing && s.Click("note", x, y, w, h)) Board.Open(p);
+    }
+
+    // ---- timer ----
+    static void Timer(Surface s, Placed p, Pen k, float x, float y, bool live)
+    {
+        var e = live ? Egg.Of(p) : new Egg.State(300, 0, 192_000); long left = e.Now; float cx = x + 82, cy = y + 61, r = 45, part = Math.Clamp(left / (e.Length * 1000f), 0, 1); if (live) { part = s.Ease("part", part, .22f); if (e.Runs) App.After("face" + s.In, (int)(left % 1000) + 10, () => s.Dirty = true); } G.Circle(cx, cy, r, orange.At(.24f), 7); if (part > .002f) G.Arc(cx, cy, r, 1 - part, 1, orange, 7);
+        if (e.Done) { if (live && Bell.Rings) { G.Dot(cx, cy, r - 3.5f, orange.At(.30f + .22f * MathF.Sin(Environment.TickCount64 % 100_000 / 150f))); s.Busy = true; } G.Text("Done", cx, cy, 20, k.Ink, 700, 0); G.Text("Click to reset", cx, y + 136, 12.5f, k.Soft, 600, 0); if (live && s.Click("done", x, y, 164, 164)) App.Post(Egg.Hush); return; }
+        int n = (int)((left + 999) / 1000); Digits(n >= 3600 ? $"{n / 3600}:{n / 60 % 60:00}:{n % 60:00}" : $"{n / 60}:{n % 60:00}", cx, cy, n >= 3600 ? 18 : 24, k.Ink, 600);
+        void Key(string id, string icon, float dx, float size, float kr, bool main, Action act) { float bx = cx + dx, by = y + 137; bool over = live && s.Over(bx - kr, by - kr, 2 * kr, 2 * kr); G.Dot(bx, by, kr, main ? orange.At(over ? .85f : 1) : k.Fill(over ? 1.8f : 1.1f)); G.Sym(icon, bx, by, size, main ? Look.Gray(1) : k.Ink); if (live && s.Click(id, bx - kr, by - kr, 2 * kr, 2 * kr)) act(); }
+        Key("less", e.Fresh ? "minus" : "arrow_counterclockwise", -46, 14, 14, false, () => { if (e.Fresh) Egg.More(p, -1); else Egg.Set(p, e.Length); }); Key("go", e.Runs ? "pause_fill" : "play_fill", 0, 17, 17, true, () => Egg.Go(p)); Key("more", "plus", 46, 14, 14, false, () => Egg.More(p, 1));
+    }
+
+    // ---- screen time ----
+    static readonly Spent.Day day = new() { Hours = [0, 0, 0, 0, 0, 0, 0, 300, 1500, 2700, 3300, 2400, 900, 1800, 3400, 3000, 2100, 1200, 600, 0, 0, 0, 0, 0], Apps = new() { ["Finder"] = new() { S = 9300 }, ["Calendar"] = new() { S = 7200 }, ["Notes"] = new() { S = 3900 } } };
+    static void Spend(Placed p, Pen k, float x, float y, bool live)
+    {
+        var d = live ? Spent.Today : day; string Say(int t) => t < 3600 ? $"{t / 60}m" : $"{t / 3600}h {t / 60 % 60}m"; G.Sym("hourglass", x + 23, y + 25, 14, k.Dark ? cyan : blue); G.Text("Screen Time", x + 34, y + 25.5f, 13, k.Soft, 600); G.Text(Say(d.Hours.Sum()), x + 16, y + 57, 30, k.Ink, 600); float cw = 132 / 24f, low = y + 133;
+        for (int i = 0; i < 24; i++) { float h = Math.Clamp(46 * d.Hours[i] / 3600f, 3.6f, 46); if (d.Hours[i] > 0) G.Fall(x + 16 + i * cw, low - h, 3.8f, h, 1.9f, cyan, blue); else G.Box(x + 16 + i * cw, low - h, 3.8f, h, 1.9f, k.Fill(1.2f)); } foreach (int i in (int[])[0, 6, 12, 18]) G.Text(Set.I.H24 ? i.ToString() : DateTime.Today.AddHours(i).ToString("h tt", en), x + 16 + i * cw, y + 145, 9.5f, k.Soft, 600); if (p.Size == 0) return;
+        var l = d.Apps.OrderByDescending(a => a.Value.S).Take(3).ToList(); float ax = x + 176; if (l.Count == 0) G.Text("Counts from now on", ax, y + 82, 12.5f, k.Soft, 500, -1, 152);
+        for (int i = 0; i < l.Count; i++)
+        {
+            var (name, u) = l[i]; float ry = y + 34 + i * 48; u.Pic ??= Dock.Picture(new Item { Name = name, Launch = u.From, Exe = u.From }); if (u.Pic?.Pic != null) G.Icon(u.Pic, ax, ry - 16, 32, .225f, new(0), 0, 1); else G.Box(ax + 2, ry - 14, 28, 28, 7, k.Fill());
+            G.Text(name, ax + 41, ry - 8, 12.5f, k.Ink, 600, -1, 111); float bw = Math.Max(4, 62f * u.S / l[0].Value.S); G.Box(ax + 41, ry + 5.5f, bw, 5, 2.5f, blue); G.Text(Say(u.S), ax + 41 + bw + 6, ry + 8, 11, k.Soft, 600);
+        }
+    }
+
+    // ---- network ----
+    static readonly List<(float down, float up)> flow = Enumerable.Range(0, 40).Select(i => (6.2e6f + 5e6f * MathF.Sin(i / 4f) + 1.6e6f * MathF.Sin(i * 1.7f), 1.6e6f + .9e6f * MathF.Sin(i / 3f + 1))).ToList();
+    static void Traffic(Surface s, Placed p, Pen k, float x, float y, float w, bool live)
+    {
+        var l = live ? Stats.Net : flow; bool on = !live || Stats.Online, small = p.Size == 0; var now = on && l.Count > 0 ? l[^1] : default; float top = 100_000, low = y + 148, high = y + (small ? 84 : 62), gx = x + 16, gw = w - 32; foreach (var (a, b) in l) top = Math.Max(top, Math.Max(a, b)); if (live) top = s.Ease("top", top, .4f);
+        void Row(string icon, Color4 c, float v, float rx, float ry) { var (n, u) = v < 1e6f ? ((v / 1e3f).ToString("0", en), "KB/s") : ((v / 1e6f).ToString(v < 1e8f ? "0.0" : "0", en), "MB/s"); if (!on) (n, u) = ("–", ""); G.Dot(rx + 10, ry, 10, c); G.Sym(icon, rx + 10, ry, 12, Look.Gray(1)); G.Text(n, rx + 27, ry, 20, k.Ink, 700); G.Text(u, rx + 32 + G.Wide(n, 20, 700), ry + 2.5f, 11, k.Soft, 600); }
+        Row("arrow_down", blue, now.down, gx, y + 28); Row("arrow_up", purple, now.up, small ? gx : x + 172, y + (small ? 57 : 28)); G.Box(gx, low, gw, 1, 0, k.Line); if (!on) { G.Text("No internet", x + w / 2, (low + high) / 2, 12.5f, k.Soft, 600, 0); return; } if (l.Count < 3) return;
+        Span<Vector2> d = stackalloc Vector2[l.Count], u = stackalloc Vector2[l.Count]; for (int i = 0; i < l.Count; i++) { var (a, b, c) = (l[Math.Max(0, i - 1)], l[i], l[Math.Min(l.Count - 1, i + 1)]); float px = gx + gw * (i + 40 - l.Count) / 39f; d[i] = new(px, low - (low - high) * Math.Min(1, (a.down + 2 * b.down + c.down) / 4 / top)); u[i] = new(px, low - (low - high) * Math.Min(1, (a.up + 2 * b.up + c.up) / 4 / top)); }
+        G.Curve(d, blue.At(.26f), 0, low); G.Curve(d, blue, 2); G.Curve(u, purple, 2);
+    }
+
+    // ---- drives ----
+    static readonly List<(string name, long free, long all)> drives = [("Windows (C:)", 212L << 30, 476L << 30), ("Games (D:)", 1200L << 30, 1863L << 30), ("Backup (E:)", 60L << 30, 931L << 30)];
+    static void Drives(Placed p, Pen k, float x, float y, bool live)
+    {
+        var l = live ? Stats.Drives : drives; if (l.Count == 0) return; string Say(long b) => b >= 1000L << 30 ? (b / (double)(1L << 40)).ToString("0.0#", en) + " TB" : (b >> 30) + " GB"; Color4 Full(float v) => v > .9f ? red : blue;
+        if (p.Size == 0) { var (_, free, all) = l[0]; float v = 1 - free / (float)all, cx = x + 82, cy = y + 58; var c = Full(v); G.Circle(cx, cy, 38, c.At(.24f), 8); G.Arc(cx, cy, 38, 0, v, c, 8); G.Text(MathF.Round(v * 100).ToString("0", en) + "%", cx + 1, cy, 18, k.Ink, 700, 0); G.Text(Say(free) + " free", cx, y + 121, 14, k.Ink, 600, 0); G.Text("of " + Say(all), cx, y + 140, 11.5f, k.Soft, 500, 0); return; }
+        int n = Math.Min(l.Count, 4); float step = n > 3 ? 35 : 45, ry = y + 82 - (n - 1) * step / 2; for (int i = 0; i < n; i++, ry += step) { var (name, free, all) = l[i]; float v = 1 - free / (float)all; string say = Say(free) + " free"; G.Text(name, x + 17, ry - 8, 13.5f, k.Ink, 600, -1, 300 - G.Wide(say, 12.5f, 600)); G.Text(say, x + 327, ry - 8, 12.5f, k.Soft, 600, 1); G.Box(x + 17, ry + 4, 310, 7, 3.5f, k.Fill(1.2f)); G.Box(x + 17, ry + 4, Math.Max(7, 310 * v), 7, 3.5f, Full(v)); }
     }
 
     // ---- pictures ----
