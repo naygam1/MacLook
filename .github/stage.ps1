@@ -18,6 +18,9 @@ public static class S {
   [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] static extern long GetWindowLongPtrW(IntPtr h, int i);
   public static bool Put2(IntPtr h, IntPtr after, uint f) { return SetWindowPos(h, after, 0, 0, 0, 0, f); } public static void RightClick(int x, int y) { SetCursorPos(x, y); Thread.Sleep(120); mouse_event(8, 0, 0, 0, IntPtr.Zero); Thread.Sleep(40); mouse_event(16, 0, 0, 0, IntPtr.Zero); }
   public static bool Put(IntPtr h, IntPtr after) { return SetWindowPos(h, after, 0, 0, 0, 0, 0x13); } public static IntPtr LastTop() { var last = IntPtr.Zero; EnumWindows((h, _) => { if (IsWindowVisible(h) && (GetWindowLongPtrW(h, -20) & 8) != 0) last = h; return true; }, IntPtr.Zero); return last; }
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool Spi(uint a, uint b, IntPtr v, uint f); [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool Ask(uint a, uint b, out int v, uint f); [DllImport("user32.dll")] public static extern bool IsWindowArranged(IntPtr h);
+  public static bool Dock(bool on) { return Spi(0x91, 0, on ? (IntPtr)1 : IntPtr.Zero, 0); } public static int Docks() { int v; Ask(0x90, 0, out v, 0); return v; } public static bool Bounds(IntPtr h, int x, int y, int w, int hh) { return SetWindowPos(h, IntPtr.Zero, x, y, w, hh, 0x14); }
+  public static void Shut(string t) { EnumWindows((h, _) => { if (Text(h) == t) PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); return true; }, IntPtr.Zero); }
   static bool Mine(string t) { foreach (var n in new[] { "Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta" }) if (t.StartsWith(n)) return true; return false; }
   /// The coloured windows, the cover and the desktop, front to back.
   public static string Order() { var l = new List<string>(); var d = GetShellWindow(); EnumWindows((h, _) => { if (h == d) l.Add("[DESKTOP]"); else if (IsWindowVisible(h)) { var t = Text(h); if (Mine(t)) l.Add((IsIconic(h) ? "(" + t + ")" : t) + ((GetWindowLongPtrW(h, -20) & 8) != 0 ? "!!" : "")); else if (Class(h) == "MacLookStage") l.Add("[COVER]"); else if (t != "" && t != "MacLook" && Place(h) != "0,0 0x0") l.Add("{" + (IsIconic(h) ? "min " : "") + (GetWindowLongPtrW(h, -20) & 8) + " " + Class(h) + "}"); } return true; }, IntPtr.Zero); return string.Join(" > ", l) + "   keyboard: " + (Text(GetForegroundWindow()) + " " + Class(GetForegroundWindow())).Trim(); }
@@ -43,18 +46,14 @@ $csc = Get-ChildItem C:\Windows\Microsoft.NET\Framework*\v4*\csc.exe | Select-Ob
 $app = Split-Path (Split-Path (Resolve-Path $Exe)); $path = (Resolve-Path $Exe).Path; Set-Content "$app\settings.json" ('{ "Stage": true, "StageHide": ' + "$([bool]$Hide)".ToLower() + ' }'); (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
 $p = @{}; function Win($name, $say) { $script:p[$name] = Start-Process "$Out\$name.exe" "$name $say" -PassThru; Start-Sleep -Milliseconds 900; $script:p[$name].Refresh() }
 Win 'Delta' '#8e44ad 100 100 700 500 max'; Win 'Alpha' '#c0392b 60 160 900 600 two'; Win 'Beta' '#2980b9 700 300 900 600 box'; Win 'Gamma' '#27ae60 1200 180 600 460'
-Say 'before'
+[S]::Shut('System Properties'); Start-Sleep 1; Say 'before'
 if ($Probe) {
-  $a = $p['Alpha'].MainWindowHandle; $b = $p['Beta'].MainWindowHandle; $c = $p['Gamma'].MainWindowHandle; $e = $p['Delta'].MainWindowHandle; $d = [S]::GetShellWindow(); $r = [S]::Rect($c); [S]::Click($r.L + 300, $r.T + 200); Start-Sleep -Milliseconds 400; Say 'Gamma clicked'
-  function Try1($t, $h, $after, $f = 0x13) { $ok = [S]::Put2($h, $after, $f); Start-Sleep -Milliseconds 300; Say "$t ($ok)" }
-  Try1 'desktop to the top, quietly' $d 0 0x413; Shot 'desktop-top' 300; Start-Sleep 3; Say '3 s later'; Try1 'desktop to the bottom' $d 1 0x413
-  Try1 'desktop behind Gamma, quietly' $d $c 0x413; Shot 'desktop-behind-gamma' 300; Start-Sleep 3; Say '3 s later'
-  [S]::Click(1500, 850); Start-Sleep -Milliseconds 500; Say 'desktop clicked'; [S]::Click(38, 40); Start-Sleep -Milliseconds 500; Say 'icon clicked'; Shot 'icon' 200
-  [S]::Click($r.L + 300, $r.T + 200); Start-Sleep -Milliseconds 500; Say 'Gamma clicked'; Try1 'desktop behind Gamma, quietly' $d $c 0x413
-  [S]::Click($r.L + 300, $r.T + 200); Start-Sleep -Milliseconds 500; Say 'Gamma clicked again'; Win 'Epsilon' '#d35400 900 500 500 400'; Say 'new window'; $p['Epsilon'].Kill(); Start-Sleep 1; Say 'new window closed'
-  Try1 'desktop to the top, quietly' $d 0 0x413; [S]::SetForegroundWindow($d); Start-Sleep -Milliseconds 400; Say 'desktop has the keyboard'; [S]::RightClick(1200, 900); Start-Sleep -Milliseconds 900; Shot 'menu' 300; [S]::Keys(0x1B); Start-Sleep -Milliseconds 300; Say 'after the menu'
-  Try1 'desktop to the top, quietly' $d 0 0x413; (New-Object -ComObject Shell.Application).ToggleDesktop(); Start-Sleep 1; Say 'show desktop on'; (New-Object -ComObject Shell.Application).ToggleDesktop(); Start-Sleep 1; Say 'show desktop off'; Try1 'desktop to the bottom' $d 1 0x413
-  (New-Object -ComObject Shell.Application).ToggleDesktop(); foreach ($i in 1..8) { Start-Sleep -Milliseconds 120; Say 'show desktop on' }; (New-Object -ComObject Shell.Application).ToggleDesktop(); foreach ($i in 1..12) { Start-Sleep -Milliseconds 80; Say 'show desktop off' }
+  $h = $p['Alpha'].MainWindowHandle
+  function Drag($t, $mid, $edge, $after) {
+    [void][S]::ShowWindowAsync($h, 9); [S]::Keys(0x1B); Start-Sleep -Milliseconds 300; [void][S]::Bounds($h, 500, 300, 900, 600); [void][S]::Raise($h); Start-Sleep -Milliseconds 300; [S]::Move(700, 314); Start-Sleep -Milliseconds 150; [S]::Down(); [S]::Slide(700, 314, 300, 500, 300); if ($mid) { "  halfway: $(& $mid)" }; [S]::Slide(300, 500, 0, 520, 300); Start-Sleep -Milliseconds 300; if ($edge) { "  at the edge: $(& $edge)"; [S]::Slide(0, 520, 0, 560, 200); Start-Sleep -Milliseconds 200 }
+    [S]::Up(); if ($after) { "  after: $(& $after)" }; foreach ($w in 50, 300, 900) { Start-Sleep -Milliseconds $w; "$t +$w ms: $([S]::Place($h)) arranged $([S]::IsWindowArranged($h)), keyboard: $([S]::Class([S]::GetForegroundWindow())) $([S]::Text([S]::GetForegroundWindow()))" }; "  docking is on: $([S]::Docks()); set back: $([S]::Dock($true))"; Shot ($t -replace '\W+', '-') 100
+  }
+  Drag 'plain'; Drag 'off halfway' { [S]::Dock($false) }; Drag 'off at the edge' $null { [S]::Dock($false) }; Drag 'taken away at once' $null $null { [S]::ShowWindowAsync($h, 4); [S]::Bounds($h, 500, 300, 900, 600) }; Drag 'plain again'
   $p.Values | ForEach-Object { if (-not $_.HasExited) { $_.Kill() } }; Remove-Item "$Out\*.exe" -ErrorAction SilentlyContinue; exit 0
 }
 explorer.exe $path; Start-Sleep 6; Shot 'start' 4000; "work area: $([S]::Work().L),$([S]::Work().T) to $([S]::Work().X),$([S]::Work().B); left edge: $([S]::At(90, (Card 0 3)))"
@@ -68,7 +67,8 @@ if ($Hide) {
   [S]::Click(90, (Card 3 4)); Film 'full' 5; Shot 'full-picked'; "Delta full: $([S]::IsZoomed($p['Delta'].MainWindowHandle)) at $([S]::Place($p['Delta'].MainWindowHandle))"
   [S]::Keys(0x5B, 0x44); Shot 'win-d'; [S]::Click(90, (Card 2 4)); Film 'after-d' 7; Shot 'win-d-picked'; [S]::Keys(0x5B, 0x44); Start-Sleep 1; [S]::Keys(0x5B, 0x44); Film 'd-d' 5; Shot 'win-d-twice'
   $y = Card 0 3; [S]::Move(90, $y); Start-Sleep -Milliseconds 150; [S]::Down(); [S]::Slide(90, $y, 1000, 560, 500); Film 'drag' 2; [S]::Up(); Film 'join' 6; Shot 'joined'
-  $h = [S]::GetForegroundWindow(); $r = [S]::Rect($h); "in front: $([S]::Text($h)) at $([S]::Place($h))"; [S]::Move($r.L + 200, $r.T + 14); Start-Sleep -Milliseconds 150; [S]::Down(); [S]::Slide(($r.L + 200), ($r.T + 14), 90, 540, 600); Film 'pull' 2; [S]::Up(); Film 'leave' 6; Shot 'left'; Start-Sleep 2; Say '  2 s later'; "its real place now: $([S]::Place($h))"
+  function Pull($name) { $h = [S]::GetForegroundWindow(); $r = [S]::Rect($h); "in front: $([S]::Text($h)) at $([S]::Place($h))"; [S]::Move($r.L + 200, $r.T + 14); Start-Sleep -Milliseconds 150; [S]::Down(); [S]::Slide(($r.L + 200), ($r.T + 14), 90, 540, 600); Film "pull$name" 2; [S]::Up(); Film "leave$name" 6; Shot "left$name"; Start-Sleep 2; Say '  2 s later'; "its real place now: $([S]::Place($h)), full: $([S]::IsZoomed($h)), arranged: $([S]::IsWindowArranged($h))" }
+  Pull '-a'; Pull '-b'; [S]::Click(90, (Card 0 4)); Film 'return' 7; Shot 'returned'; $h = [S]::GetForegroundWindow(); "back: $([S]::Text($h)) at $([S]::Place($h)), full: $([S]::IsZoomed($h))"
   [S]::Keys(0x11, 0x26); Film 'mission' 5; Shot 'mission-open'; [S]::Keys(0x1B); Film 'mission-shut' 5; Shot 'mission-gone'
   Win 'Epsilon' '#d35400 500 250 800 560'; Film 'new' 6; Shot 'new-window'; $p['Epsilon'].Kill(); Film 'closed' 6; Shot 'closed-window'
   $h = [S]::GetForegroundWindow(); "in front: $([S]::Text($h)); yellow button: $([S]::Yellow() -ne 0)"; Film 'yellow' 6; Shot 'minimized'; [void][S]::ShowWindowAsync($h, 9); Film 'restore' 6; Shot 'restored'

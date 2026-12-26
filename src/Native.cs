@@ -34,6 +34,7 @@ static unsafe partial class N
     [DllImport(U)] public static extern IntPtr GetForegroundWindow();
     [DllImport(U)] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport(U)] public static extern bool IsWindowArranged(IntPtr h);
+    [DllImport(U)] public static extern void SwitchToThisWindow(IntPtr h, bool alt);
     [DllImport(U)] public static extern bool ShowWindowAsync(IntPtr h, int c);
     [DllImport(U)] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport(U)] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
