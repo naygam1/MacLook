@@ -215,6 +215,8 @@ static unsafe class G
         Vector3 U = new(e - f * k, c * k - b, b * f - c * e), F = new(f * g - d, a - c * g, c * d - a * f), D3 = new(d * k - e * g, b * g - a * k, a * e - b * d); if (D3.X * (p[0].X + p[2].X) / 2 + D3.Y * (p[0].Y + p[2].Y) / 2 + D3.Z < 0) { U = -U; F = -F; D3 = -D3; }
         Shade(psPane, new Con { R = new(lo, hi.X - lo.X, hi.Y - lo.Y), S = new(cur.PW, cur.PH, 0, 0), E = new(fall, 0, 0, shadow > 0 ? reach * 1.6f * unit : thick * unit + 3), U = new(U, col.R), F = new(F, col.G), D = new(D3, col.B), A = new(w, h, Math.Max(round, .01f), reach), T = part ?? new(0, 0, 1, 1), B = new(alpha, shadow, thick, light) }, t);
     }
+    /// A point of the screen in the units of the window that is being drawn, and how many pixels such a unit has.
+    public static Vector2 Here(Vector2 p) => new((p.X - cur.X) / unit, (p.Y - cur.Y) / unit); public static float Unit => unit;
     /// The same, flat. The picture is cut so that it fills the box.
     public static void Photo(Tex t, float x, float y, float w, float h, float round, float alpha = 1, float shadow = 0)
     {

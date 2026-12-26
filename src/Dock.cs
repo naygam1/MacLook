@@ -63,7 +63,7 @@ sealed class Dock : Surface
         {
             if (a.Launch == SettingsApp && SettingsWindow.Open is { } s) a.Wins.Add(new Win(s.In, null, "", "System Settings")); a.Art ??= Picture(a); a.Leaving = !a.Pin && a.Wins.Count == 0; if (a.Wins.Count > 0) a.Waiting = 0; var it = a; a.Click ??= () => Clicked(it); a.Menu ??= () => Options(it);
         }
-        trash = N.TrashFull(); bin.Art = Art.Get(256, Asset(trash ? "TrashFull" : "Trash")); Order(); Dirty = true;
+        trash = N.TrashFull(); bin.Art = Art.Get(256, Asset(trash ? "TrashFull" : "Trash")); Order(); Dirty = true; Stage.Sync();
     }
     void Order()
     {
@@ -137,7 +137,7 @@ sealed class Dock : Surface
             if (i.Lit.To(i.Wins.Count > 0 && o.Dots && !i.Leaving ? 1 : 0, Dt, .3f)) Busy = true; if (i.Lit.X > .01f) { var (dx, dy) = Spot(i.Mid, off + edge * .47f + down, 0, 0); G.Dot(dx, dy, Math.Clamp(tile * .045f, 1.6f, 2.6f), pen.At(pen.A * i.Lit.X)); }
         }
 
-        G.Clip(new(gx, gy, gw, gh)); Genie.Paint(); G.Clip(null);
+        G.Clip(new(gx, gy, gw, gh)); Genie.Paint(true); G.Clip(null);
 
         // icons
         foreach (var i in row)
@@ -173,7 +173,7 @@ sealed class Dock : Surface
     }
 
     // ---- clicks ----
-    public static void Raise(IntPtr h) { if (N.IsIconic(h)) { if (Genie.Up(h)) return; N.ShowWindowAsync(h, 9); } N.SetForegroundWindow(h); }
+    public static void Raise(IntPtr h) { if (Stage.Call(h)) return; if (N.IsIconic(h)) { if (Genie.Up(h)) return; N.ShowWindowAsync(h, 9); } N.SetForegroundWindow(h); }
     public static void Launch(string what) { if (what.StartsWith("shell:")) N.Open("explorer.exe", what); else N.Open(what); }
     void Run(Item i) { if (i.Launch == SettingsApp) { SettingsWindow.Toggle(mon); return; } Launch(i.Launch); if (Set.I.Jump) { i.Jump = 0; i.Jumps = 1; if (i.Wins.Count == 0) i.Waiting = Environment.TickCount64 + 9000; } Dirty = true; }
     void Clicked(Item i)

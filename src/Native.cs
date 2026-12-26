@@ -133,16 +133,18 @@ static unsafe partial class N
     public static Win Describe(IntPtr h) { GetWindowThreadProcessId(h, out uint pid); var p = Proc(pid); return new Win(h, WindowId(h) ?? p.id, p.exe, Text(h)); }
 
     /// The windows a taskbar would list, front to back. Bare = "show desktop" is on: the desktop then lies above the windows.
-    public static bool Bare; [DllImport(U)] static extern IntPtr GetShellWindow();
-    public static List<IntPtr> Handles()
+    public static bool Bare; [DllImport(U)] public static extern IntPtr GetShellWindow();
+    public static List<IntPtr> Handles() => Handles(out _);
+    /// under = from this one on they wait in the strip of Stage Manager and cannot be seen.
+    public static List<IntPtr> Handles(out int under)
     {
-        var l = new List<IntPtr>(); var desk = GetShellWindow(); int above = 999;
+        var l = new List<IntPtr>(); var desk = GetShellWindow(); int above = 999, wait = 999;
         EnumWindows((h, _) =>
         {
-            if (h == desk) above = l.Count; if (!IsWindowVisible(h)) return true; long ex = GetWindowLongPtrW(h, -20); if ((ex & 0x80020) == 0x80020 || (ex & 0x40000) == 0 && ((ex & 0x8000080) != 0 || GetWindow(h, 4) != 0)) return true; // the first: see-through for the mouse, like the overlay of a graphics card that lies over the whole screen
+            if (h == desk) above = l.Count; if (h == Stage.Cover) wait = l.Count; if (!IsWindowVisible(h)) return true; long ex = GetWindowLongPtrW(h, -20); if ((ex & 0x80020) == 0x80020 || (ex & 0x40000) == 0 && ((ex & 0x8000080) != 0 || GetWindow(h, 4) != 0)) return true; // the first: see-through for the mouse, like the overlay of a graphics card that lies over the whole screen
             if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) return true; GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId || Text(h) == "" || Class(h) is "Progman" or "WorkerW") return true; l.Add(h); return true;
         }, 0);
-        Bare = l.Count > above; return l;
+        Bare = l.Count > above; under = wait; return l;
     }
     public static List<Win> Windows() => Handles().Select(Describe).ToList();
 

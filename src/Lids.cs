@@ -57,7 +57,7 @@ static class Lids
         foreach (var h in open) if (!all.ContainsKey(h) && !N.IsIconic(h) && N.Obeys(h)) { var l = all[h] = new Lid { Win = h, Full = N.IsZoomed(h) }; uint t = N.GetWindowThreadProcessId(h, out uint p); l.Hook = N.SetWinEventHook(0x8001, 0x800B, 0, moved, p, t, 0); Look(l); }
     }
     /// Minimizes a window with the dock effect.
-    public static void Down(IntPtr h) { if (all.TryGetValue(h, out var l)) l.Wait = Environment.TickCount64 + 1000; N.Still(h, false); N.ShowWindowAsync(h, 6); }
+    public static void Down(IntPtr h) { Stage.Last(h); if (all.TryGetValue(h, out var l)) l.Wait = Environment.TickCount64 + 1000; N.Still(h, false); N.ShowWindowAsync(h, 6); }
     public static void Stop() { foreach (var l in all.Values) N.Still(l.Win, false); }
     static void Drop(Lid l) { l.Turn++; N.Still(l.Win, false); all.TryRemove(l.Win, out _); N.UnhookWinEvent(l.Hook); foreach (var p in l.Parts) N.DwmUnregisterThumbnail(p); if (l.Me == 0) return; mine.TryRemove(l.Me, out _); N.DestroyWindow(l.Me); }
 
@@ -99,7 +99,7 @@ static class Lids
         if (m == 0x201) { held = lid; moving = false; N.GetCursorPos(out grip); N.SetCapture(h); N.SetForegroundWindow(lid.Win); }
         else if (m == 0x203) { if ((N.GetWindowLongPtrW(lid.Win, -16) & 0x10000) != 0) N.ShowWindowAsync(lid.Win, N.IsZoomed(lid.Win) ? 9 : 3); }
         else if (m == 0x200 && held == lid && (w & 1) != 0) Drag(lid);
-        else if (m is 0x202 or 0x215) { held = null; if (m == 0x202) N.ReleaseCapture(); }
+        else if (m is 0x202 or 0x215) { if (held == lid && moving) { var (win, was) = (lid.Win, at); App.Post(() => Stage.Dropped(win, was)); } held = null; if (m == 0x202) N.ReleaseCapture(); }
         else return N.DefWindowProcW(h, m, w, l); return 0;
     }
     static void Drag(Lid l)
