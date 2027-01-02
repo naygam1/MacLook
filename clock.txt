@@ -1,0 +1,56 @@
+screen: 0
+widgets: 1740,44,164,164 476,430,344,164
+answers after 0 ms, at most 16
+ok     the round clock stands in the middle of the screen
+ok     and that is kept
+answers after 0 ms, at most 15
+ok     let go anywhere else it stays there
+ok     a quick throw arrives where it was let go
+ok     in the middle both ways
+answers after 10 ms, at most 45
+ok     dial and shape are kept
+ok     it is where it was
+ok     letters, color, thickness and size are kept
+ok     the large clock stands in the middle from side to side
+widgets: 878,458,164,164 532,34,855,408
+ok     windows go out of the way while the clock is changed
+ok     and come back afterwards
+ok     after a new start it stands in the middle too
+ok     the seconds count, once a second
+changed at 10 656 1654 2667 3665 4678 5659 6640
+work in 20 seconds with both clocks: 9.69 s
+ok     the bubbles and their colors are kept
+ok     time and date in one line are kept
+ok     and the clock has not left the middle
+answers after 0 ms, at most 1
+running: 2
+== its log
+2027-01-02T20:23:38 started 
+2027-01-02T20:23:39 version 2.2.0+faaa653d245d8cbd19642c0b8999625b816a9171, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:23:39 live copies of windows: False, of the desktop: False
+2027-01-02T20:23:46 icon list not used: 1 right, 0 wrong
+2027-01-02T20:24:31 started 
+2027-01-02T20:24:32 version 2.2.0+faaa653d245d8cbd19642c0b8999625b816a9171, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:24:32 live copies of windows: False, of the desktop: False
+2027-01-02T20:24:39 icon list not used: 1 right, 0 wrong
+       getting the letters ready keeps everything else waiting for at most 20.5 ms, and afterwards it takes 5.46 ms
+ok     a calm desktop leaves the glass clear (0.016), a busy one does not (0.666)
+ok     numbers and date stand in the middle of the clock: at most 0.5 beside it (Heavy 1 1) and 1.5 above or below it (Script 2 3), in pixels at 150 %
+       one picture of a large glass clock takes 0.29 ms, of the panel 3.42 ms, and 122.06 ms while the size changes (at most 23853.4), 379.11 ms while the thickness changes (at most 61180.9); finding its place while it is moved 0.009 ms
+ok     let go near the middle of a screen, a widget stands in the middle: 54 sizes and screens
+ok     it stays there when the screen gets another size (0.0, -234.0) and when it is back (0.0, -324.0)
+ok     anywhere else it stays where it was let go
+ok     widgets that were there before stay where they were (180 left of them, 196 right of them)
+ok     all of them together in the middle: 188 left, 188 right, and nothing moved among them
+ok     let go on top of others, it goes beside them
+ok     and stays there after a new start
+ok     made three times as large, it finds room beside the others
+ok     a click on letters gives the clock these letters
+ok     a click on a color gives it this color
+ok     the line for the thickness makes its letters thicker (0.79)
+ok     near the middle of the line they are as usual again
+ok     the line for the size makes it larger (2.92)
+ok     the bubbles get the colors that were clicked (Ocean)
+ok     a click on Compact puts time and date into one line
+ok     moved on the panel near the middle, it stands in the middle afterwards (0.5)
+all good

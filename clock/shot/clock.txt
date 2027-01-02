@@ -1,0 +1,21 @@
+       getting the letters ready keeps everything else waiting for at most 20.5 ms, and afterwards it takes 5.46 ms
+ok     a calm desktop leaves the glass clear (0.016), a busy one does not (0.666)
+ok     numbers and date stand in the middle of the clock: at most 0.5 beside it (Heavy 1 1) and 1.5 above or below it (Script 2 3), in pixels at 150 %
+       one picture of a large glass clock takes 0.29 ms, of the panel 3.42 ms, and 122.06 ms while the size changes (at most 23853.4), 379.11 ms while the thickness changes (at most 61180.9); finding its place while it is moved 0.009 ms
+ok     let go near the middle of a screen, a widget stands in the middle: 54 sizes and screens
+ok     it stays there when the screen gets another size (0.0, -234.0) and when it is back (0.0, -324.0)
+ok     anywhere else it stays where it was let go
+ok     widgets that were there before stay where they were (180 left of them, 196 right of them)
+ok     all of them together in the middle: 188 left, 188 right, and nothing moved among them
+ok     let go on top of others, it goes beside them
+ok     and stays there after a new start
+ok     made three times as large, it finds room beside the others
+ok     a click on letters gives the clock these letters
+ok     a click on a color gives it this color
+ok     the line for the thickness makes its letters thicker (0.79)
+ok     near the middle of the line they are as usual again
+ok     the line for the size makes it larger (2.92)
+ok     the bubbles get the colors that were clicked (Ocean)
+ok     a click on Compact puts time and date into one line
+ok     moved on the panel near the middle, it stands in the middle afterwards (0.5)
+all good
