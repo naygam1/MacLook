@@ -15,10 +15,11 @@ static class Badges
     public static void Start() { if (ear != null || App.Shots) return; ear = new Thread(Loop) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "badges" }; ear.Start(); }
     /// Windows were opened or closed, so there may be other buttons.
     public static void Again() { again = true; go.Set(); }
+    public static Func<Item, int> Pretend; // only for pictures
     /// 0 = nothing, -1 = something new, but not how much.
     public static int Of(Item i)
     {
-        if (!Set.I.Badges || i.Name == "Finder" || i.Launch == Dock.SettingsApp) return 0; foreach (var (id, name, n) in known) if (i.Id != "" && id.Equals(i.Id, StringComparison.OrdinalIgnoreCase) || i.Exe != "" && id.EndsWith(Path.GetFileName(i.Exe), StringComparison.OrdinalIgnoreCase) && id.Contains('\\') || name.StartsWith(i.Name + " ", StringComparison.OrdinalIgnoreCase)) return n; return 0;
+        if (Pretend != null) return Pretend(i); if (!Set.I.Badges || i.Name == "Finder" || i.Launch == Dock.SettingsApp) return 0; foreach (var (id, name, n) in known) if (i.Id != "" && id.Equals(i.Id, StringComparison.OrdinalIgnoreCase) || i.Exe != "" && id.EndsWith(Path.GetFileName(i.Exe), StringComparison.OrdinalIgnoreCase) && id.Contains('\\') || name.StartsWith(i.Name + " ", StringComparison.OrdinalIgnoreCase)) return n; return 0;
     }
     static string Text(IElement e, int property) => e.Get(property, out var v) == 0 ? v as string ?? "" : "";
     /// "3 unread messages" is 3, "0 notifications" is nothing, "Unread messages" is something.
