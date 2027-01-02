@@ -1,0 +1,10 @@
+screen: 0
+ok     the theme is kept
+ok     the wallpaper has changed
+downloads: True
+running: 2
+== its log
+2027-01-02T20:17:35 started 
+2027-01-02T20:17:36 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:17:36 live copies of windows: False, of the desktop: False
+2027-01-02T20:17:42 icon list not used: 1 right, 0 wrong
