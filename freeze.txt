@@ -1,0 +1,30 @@
+ok     24 of 24 copies made, 0 left, Windows called in 2916 times
+20:18:17 before                             main:        copies: 0  taskbar visible: True
+20:19:29 runs for a minute                  main: 6804   copies: 2  taskbar visible: False
+20:19:29 frozen                             main: 6804   copies: 2  taskbar visible: False
+20:19:58 frozen                             main: 2008   copies: 2  taskbar visible: False
+ok     frozen: started again = True
+20:20:15 ended by hand                      main:        copies: 0  taskbar visible: True
+ok     ended by hand: started again = False
+20:21:25 runs again                         main: 4248   copies: 2  taskbar visible: False
+20:21:34 crashed                            main: 5636   copies: 2  taskbar visible: False
+ok     crashed: started again = True
+20:21:51 crashed at once                    main:        copies: 0  taskbar visible: True
+ok     crashed at once: started again = False
+== its log
+2027-01-02T20:18:06 live copies of windows: False, of the desktop: False
+2027-01-02T20:18:17 started 
+2027-01-02T20:18:18 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1024x768 at 0,0 100 %
+2027-01-02T20:18:18 live copies of windows: False, of the desktop: False
+2027-01-02T20:18:24 icon list not used: 1 right, 0 wrong
+2027-01-02T20:19:51 no answer for 15 seconds, so it has to start again
+2027-01-02T20:19:53 started 
+2027-01-02T20:19:53 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1024x768 at 0,0 100 %
+2027-01-02T20:19:54 live copies of windows: False, of the desktop: False
+2027-01-02T20:20:16 started 
+2027-01-02T20:20:16 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1024x768 at 0,0 100 %
+2027-01-02T20:20:16 live copies of windows: False, of the desktop: False
+2027-01-02T20:20:23 icon list not used: 1 right, 0 wrong
+2027-01-02T20:21:27 started 
+2027-01-02T20:21:28 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1024x768 at 0,0 100 %
+2027-01-02T20:21:28 live copies of windows: False, of the desktop: False
