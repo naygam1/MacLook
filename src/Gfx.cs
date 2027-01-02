@@ -103,12 +103,14 @@ static unsafe partial class G
           float4 c=X0.Sample(Q,lerp(T.xy,T.zw,saturate(u)))*saturate(.5-d/g); c.rgb*=B.w; if(B.z>0){ float o=saturate(.5+d/g)*saturate(.5-(d-B.z)/g)*(1-c.a); c+=float4(U.w,F.w,D.w,1)*o; }
           c.a+=B.y*exp(-pow(max(box(p-float2(0,E.x))+A.w*.25,0)/A.w,2)*2)*(1-c.a); return w>0?c*B.x:0; }
 
-        // Letters. X2: their shape, red the large ones, green the small ones; X3: the same, blurred. T: their colour, and how far it hides what is behind them; F: colour of the small ones; A: how far they bend the picture, shine, shadow, how far that reaches; B: strength, how steep their edges are, whether there is a picture behind them
+        // Letters. X2: their shape, red the large ones, green the small ones; X3: the same, blurred. T: their colour, and how far it hides what is behind them; F: colour of the small ones; A: how far they bend the picture, shine, shadow, how far that reaches; D: how bright the shadow is; B: strength, how steep their edges are, whether there is a picture behind them
         float4 ink(V i):SV_Target{
-          float2 p=i.q,u=(p-R.xy)/R.zw,e=E.x/R.zw,m=X2.SampleLevel(L,u,0).rg*float2(B.z>0||T.a>=1?1:.72,1),n=float2(X3.SampleLevel(L,u-float2(e.x,0),0).r-X3.SampleLevel(L,u+float2(e.x,0),0).r,X3.SampleLevel(L,u-float2(0,e.y),0).r-X3.SampleLevel(L,u+float2(0,e.y),0).r); float l=length(n),t=saturate(l*B.y); n/=max(l,1e-4); float s=shine(n);
-          float3 c=B.z>0?behind(p-n*A.x*t*t,0):T.rgb; c=lerp(c,T.rgb,T.a); c+=A.y*.50*s*t*t; c*=1-A.y*.20*t*(1-s);
-          float d=0; [unroll] for(int k=0;k<8;k++){ float2 o; sincos(k*.785398,o.y,o.x); o=X3.SampleLevel(L,u+(o*A.w-float2(0,A.w*.4))*e,0).rg; d+=o.x+o.y; } float a=saturate(m.r+m.g*F.a);
-          return float4(saturate(c)*m.r+F.rgb*F.a*m.g,a+A.z*saturate(d/8)*(1-a))*B.x; }
+          float2 p=i.q,u=(p-R.xy)/R.zw,q=1/R.zw,e=E.x*q,m=X2.SampleLevel(L,u,0).rg,n=float2(X3.SampleLevel(L,u-float2(e.x,0),0).r-X3.SampleLevel(L,u+float2(e.x,0),0).r,X3.SampleLevel(L,u-float2(0,e.y),0).r-X3.SampleLevel(L,u+float2(0,e.y),0).r); float l=length(n),t=saturate(l*B.y); n/=max(l,1e-4); float s=lerp(.5,shine(n),t),k=T.a<0?0:m.r,o=1; float3 c=T.rgb;
+          if(A.y>0){ // glass: one sees the desktop through it, a little brighter, and the light catches its edges
+            float g=saturate(m.r-X2.SampleLevel(L,u+n*1.2*max(1,E.x*.7)*q,0).r)*t*(.04+.40*s*s),h=T.a+saturate(1.5-1.7*X3.SampleLevel(L,u,0).r)*(.08+.30*s); // lines too thin to see anything through them have more colour
+            if(B.z>0){ float3 b=behind(p-n*A.x*t*t,0); c=lerp(lerp(b,T.rgb,h),b+T.rgb*h*(1-b*b*b),B.w)*(1-.10*t*(1-s))+g; } else { o=saturate(h+.10+g); c=T.rgb*(h+.10)+g; } }
+          float d=0; [unroll] for(int j=0;j<8;j++){ float2 v; sincos(j*.785398,v.y,v.x); v=X3.SampleLevel(L,u+(v*A.w-float2(0,A.w*.4))*e,0).rg; d+=v.x+v.y; } float a=saturate(k*o+m.g*F.a),h=A.z*saturate(d/8)*(1-a);
+          return float4(saturate(c)*k+F.rgb*F.a*m.g+D.x*h,a+h)*B.x; }
         """;
 
     static byte[] Compile(string entry, string kind) { if (Compiler.Compile(Hlsl, entry, "look", kind, out Blob b, out Blob err).Failure) throw new Exception(err?.AsString() ?? "shader " + entry); return b.AsBytes(); }
@@ -328,11 +330,11 @@ static unsafe partial class G
         const int w = 48, h = 27; small ??= Target(w, h); smallRead ??= Dev.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, w, h, 1, 1, BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read)); paint(small); Ctx.OMSetRenderTargets((ID3D11RenderTargetView)null); Ctx.CopyResource(smallRead, small.T); var m = Ctx.Map(smallRead, 0, MapMode.Read); var r = new byte[w * h * 4]; for (int y = 0; y < h; y++) new Span<byte>((byte*)m.DataPointer + y * m.RowPitch, w * 4).CopyTo(r.AsSpan(y * w * 4)); Ctx.Unmap(smallRead, 0); return r;
     }
     static Tex tiny; static ID3D11Texture2D tinyRead;
-    /// How bright the desktop picture is in a part of the screen, 0 to 1.
-    public static float Luma(Action<Tex> paint)
+    /// How bright the desktop picture is in a part of the screen, 0 to 1. busy = how much it changes from one place to the next.
+    public static float Luma(Action<Tex> paint, out float busy)
     {
-        tiny ??= Target(64, 8); tinyRead ??= Dev.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, 64, 8, 1, 1, BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read)); paint(tiny); Ctx.CopyResource(tinyRead, tiny.T); var m = Ctx.Map(tinyRead, 0, MapMode.Read); float t = 0;
-        for (int y = 0; y < 8; y++) { var p = (byte*)m.DataPointer + y * m.RowPitch; for (int x = 0; x < 64; x++) t += p[x * 4 + 2] * .299f + p[x * 4 + 1] * .587f + p[x * 4] * .114f; } Ctx.Unmap(tinyRead, 0); return t / 512 / 255;
+        tiny ??= Target(64, 8); tinyRead ??= Dev.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, 64, 8, 1, 1, BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read)); paint(tiny); Ctx.CopyResource(tinyRead, tiny.T); var m = Ctx.Map(tinyRead, 0, MapMode.Read); float t = 0, d = 0;
+        for (int y = 0; y < 8; y++) { var p = (byte*)m.DataPointer + y * m.RowPitch; float was = -1; for (int x = 0; x < 64; x++) { float l = p[x * 4 + 2] * .299f + p[x * 4 + 1] * .587f + p[x * 4] * .114f; t += l; if (was >= 0) d += Math.Abs(l - was); was = l; } } Ctx.Unmap(tinyRead, 0); busy = d / 504 / 255; return t / 512 / 255;
     }
 }
 
