@@ -189,12 +189,13 @@ static class Board
 
 sealed class Widget : Surface
 {
-    public const int Pad = 34; public readonly Placed P; public readonly Mon On; public Album Pics; readonly float w, h; bool leaving, moving, held; POINT grab, home; long inkAt; int looks; float ink = -1, dim; (float at, float seen) px, py;
+    public const int Pad = 34; public readonly Placed P; public readonly Mon On; public Album Pics; readonly float w, h; bool leaving, moving, held; POINT grab, home; long inkAt; int looks; float ink = -1, dim, stir, haze; (float at, float seen) px, py;
     public Widget(Mon on, Mon m, Placed p, bool pop) : base(m, Board.At(on, p).x, Board.At(on, p).y, Face.Sizes[p.Size].w + 2 * Pad, Face.Sizes[p.Size].h + 2 * Pad, true, title: "Widget", low: true)
     {
         P = p; On = on; (w, h) = Face.Sizes[p.Size]; home = new() { X = X, Y = Y }; if (pop) Kick("seen", 0); if (p.Kind == "photos" && p.Arg != "") Pics = new Album(p.Arg, () => Dirty = true); if (p.Kind == "countdown" && Face.Aim(p).pic is { Length: > 0 } pic) Pics = new Album(pic, () => Dirty = true);
     }
-    public override float Sigma => (P.Kind == "glassclock" ? 6 : Set.I.WidgetStyle == 0 ? Look.Mix(4, 15, Set.I.Glass) : 14) / P.S; public override int Mg => (int)MathF.Ceiling(G.M * Z / P.S); public override RECT GlassZone => new() { L = SX(Pad), T = SY(Pad), R = SX(Pad + w), B = SY(Pad + h) };
+    /// How much the glass blurs what lies behind it: the letters of a clock the more, the larger they are and the more there is to see behind them.
+    public float Mist => P.Kind == "glassclock" ? Math.Min(24, (6 + 9 * haze) * MathF.Sqrt(P.S)) : Set.I.WidgetStyle == 0 ? Look.Mix(4, 15, Set.I.Glass) : 14; public override float Sigma => Mist / P.S; public override int Mg => (int)MathF.Ceiling(G.M * Z / P.S); public override RECT GlassZone => new() { L = SX(Pad), T = SY(Pad), R = SX(Pad + w), B = SY(Pad + h) };
     public override void Destroy() { if (moving) Guide.Set(null, 0); Board.Shown.Remove(this); Pics?.Free(); base.Destroy(); }
     (long, int, int) judged;
     /// The wallpaper or the place has changed since the colour of the text was chosen.
@@ -219,9 +220,9 @@ sealed class Widget : Surface
     internal void Card(Surface s, float x, float y, RECT at, bool busy, bool rough)
     {
         var (w, h) = Face.Sizes[P.Size]; float round = Face.Round(P); var (glass, fill, fix) = Face.Plate(P, P.Style >= 0 ? P.Style : Set.I.WidgetStyle, true); bool bare = P.Kind == "glassclock", mist = Face.Coloured(P); if (mist) fix = 1; else if (bare) fix = -1; long now = Environment.TickCount64;
-        var spot = (Desk.Ground, at.L, at.T); if (fix >= 0) (ink, judged) = (fix, spot); else if (ink < 0 || judged != spot && now > inkAt + Pause && (busy || !App.Moving)) { judged = spot; inkAt = now; looks++; float l = Desk.Luma(at.L, at.T, at.W, at.H, true); ink = ink < 0 ? l > .66f ? 0 : 1 : ink > .5f ? l > .72f ? 0 : 1 : l < .58f ? 1 : 0; float d = Math.Clamp(ink > .5f ? (l - .22f) * .95f : (.92f - l) * 1.1f, 0, .42f); if (Math.Abs(d - dim) > .06f) dim = d; }
-        float v = s.Ease("ink", ink, .5f), firm = fix < 0 ? s.Ease("dim2", dim, .5f) : 0; if (fix < 0) glass = glass with { Tint = new(v > .5f ? .04f : 1), TintA = Math.Min(.9f, glass.TintA + firm) }; // the closer the desktop comes to the colour of the text, the more the glass holds against it
-        if (mist) { G.Box(x + 3, y + 5, w - 6, h, round, Look.Gray(0, .22f)); Face.Mist(s, x, y, w, h); } else if (bare) { } else if (P.Kind != "photos" || Pics?.Pic == null) G.Glass(x, y, w, h, round, glass); else G.Box(x + 3, y + 5, w - 6, h, round, Look.Gray(0, .22f)); if (fill is { } f && !mist) G.Fall(x, y, w, h, round, f.top, f.low); Face.Draw(s, P, new Pen(v), x, y, true, Pics, firm, rough);
+        var spot = (Desk.Ground, at.L, at.T); if (fix >= 0) (ink, judged) = (fix, spot); else if (ink < 0 || judged != spot && now > inkAt + Pause && (busy || !App.Moving)) { judged = spot; inkAt = now; looks++; float l = Desk.Luma(at.L, at.T, at.W, at.H, true), b = 0; if (bare && s.Scene?.Full is { } f0) { float u = (at.L - s.X + s.Mg) / (float)f0.W, o = (at.T - s.Y + s.Mg) / (float)f0.H; G.Luma(t => G.Paste(t, f0.S, 0, 0, t.W, t.H, true, u, o, u + at.W / (float)f0.W, o + at.H / (float)f0.H), out b); b = Math.Clamp((b - .07f) * 10, 0, 1); } if (Math.Abs(b - stir) > .12f || b == 0) stir = b; float turn = .66f - .14f * stir; ink = ink < 0 ? l > turn ? 0 : 1 : ink > .5f ? l > turn + .06f ? 0 : 1 : l < turn - .08f ? 1 : 0; float d = Math.Clamp(ink > .5f ? (l - .22f) * .95f : (.92f - l) * 1.1f, 0, .42f); if (Math.Abs(d - dim) > .06f) dim = d; }
+        float v = s.Ease("ink", ink, .5f), firm = fix < 0 ? s.Ease("dim2", dim, .5f) : 0; haze = bare ? s.Ease("haze", stir, .5f) : 0; if (fix < 0) glass = glass with { Tint = new(v > .5f ? .04f : 1), TintA = Math.Min(.9f, glass.TintA + firm) }; // the closer the desktop comes to the colour of the text, the more the glass holds against it
+        if (mist) { G.Box(x + 3, y + 5, w - 6, h, round, Look.Gray(0, .22f)); Face.Mist(s, x, y, w, h); } else if (bare) { } else if (P.Kind != "photos" || Pics?.Pic == null) G.Glass(x, y, w, h, round, glass); else G.Box(x + 3, y + 5, w - 6, h, round, Look.Gray(0, .22f)); if (fill is { } f && !mist) G.Fall(x, y, w, h, round, f.top, f.low); Face.Draw(s, P, new Pen(v), x, y, true, Pics, firm, rough, haze);
     }
 }
 

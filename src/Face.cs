@@ -12,7 +12,7 @@ readonly record struct Pen(float V)
 /// Draws the widgets. s = the window it is drawn in; live = false: a preview, which shows examples and does not react.
 static partial class Face
 {
-    public const float R = 25; public static readonly (float w, float h)[] Sizes = [(164, 164), (344, 164), (344, 344)]; public static readonly string[] Names = ["Small", "Medium", "Large"];
+    public const float R = 25; public static readonly (float w, float h)[] Sizes = [(164, 164), (344, 164), (344, 344), (344, 48)]; public static readonly string[] Names = ["Small", "Medium", "Large", "Compact"];
     static readonly CultureInfo en = CultureInfo.InvariantCulture; static readonly Color4 red = Look.C(0xFF453A), orange = Look.C(0xFF9F0A), green = Look.C(0x30D158), blue = Look.C(0x0A84FF), cyan = Look.C(0x64D2FF), yellow = Look.C(0xFFD60A), purple = Look.C(0xBF5AF2);
 
     /// The card under it. Style: 0 clear glass, 1 frosted glass, 2 solid in the colours of the app.
@@ -24,12 +24,12 @@ static partial class Face
     }
 
     /// The card of the player when it takes the colours of the cover.
-    public static void Draw(Surface s, Placed p, Pen k, float x, float y, bool live, Album pics = null, float firm = 0, bool rough = false)
+    public static void Draw(Surface s, Placed p, Pen k, float x, float y, bool live, Album pics = null, float firm = 0, bool rough = false, float busy = 0)
     {
         var (w, h) = Sizes[p.Size];
         switch (p.Kind)
         {
-            case "clock" when p.Size == 0: Analog(p, k, x, y, live); break; case "clock": case "glassclock": Numbers(s, p, k, x, y, w, h, live, firm, rough); break; case "world": World(p, k, x, y); break; case "calendar": Calendar(p, k, x, y); break; case "weather": Sky(s, p, k, x, y, w, live); break; case "music": Music(s, p, k, x, y, w, h, live); break;
+            case "clock" when p.Size == 0: Analog(p, k, x, y, live); break; case "clock": case "glassclock": Numbers(s, p, k, x, y, w, h, live, firm, rough, busy); break; case "world": World(p, k, x, y); break; case "calendar": Calendar(p, k, x, y); break; case "weather": Sky(s, p, k, x, y, w, live); break; case "music": Music(s, p, k, x, y, w, h, live); break;
             case "reminders": Todos(s, p, k, x, y, w, h, live); break; case "system": Load(s, p, k, x, y, live); break; case "photos": Photos(s, p, k, x, y, w, h, live, pics); break; case "battery": Power(k, x, y); break;
             case "notes": Note(s, p, k, x, y, w, h, live); break; case "timer": Timer(s, p, k, x, y, live); break; case "screentime": Spend(p, k, x, y, live); break; case "network": Traffic(s, p, k, x, y, w, live); break; case "storage": Drives(p, k, x, y, live); break;
             case "record": Deck(s, p, k, x, y, w, live); break; case "memory": Water(s, p, k, x, y, w, h, live); break; case "year": Year(p, k, x, y, w); break; case "countdown": Count(s, p, k, x, y, w, h, live, pics); break;

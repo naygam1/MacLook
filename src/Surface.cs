@@ -171,7 +171,7 @@ abstract unsafe partial class Surface
     public void Hold(bool on) { if (on) { downX = MX; downY = MY; Held = Down = true; Render(); Down = false; } else { Held = false; Up = true; Render(); Up = false; } }
     public void Roll(float by) { Point(W / 2f, H / 2f); Wheel = by; Render(); }
     public void Type(string s) { foreach (var c in s) Char(c); } public void Tap(params int[] keys) { foreach (int k in keys) Key(k); }
-    public void Press(float x, float y = 14) { Point(x, y); downX = x; downY = y; Held = Down = true; Render(); Down = Held = false; Up = true; Render(); Up = false; }
+    public void Press(float x, float y = 14) { Point(x, y); downX = x; downY = y; Held = Down = true; Render(); Down = Held = false; Up = true; Render(); Up = false; Dirty = true; }
     protected virtual void Key(int k) { }
     protected virtual void Char(char c) { }
     protected virtual void Focus(bool on) { }
