@@ -1,0 +1,57 @@
+the test game is there: True, screen 1024x768
+== a game that nobody knows
+ok     dock and bar are there at first
+ok     a normal window gets the round buttons
+ok     a game without a border: dock and bar are gone
+       after 285 ms, with its start
+       other resolution: 0 800x600, screen now 800x600
+ok     another resolution: still gone
+ok     it did not start again
+ok     the old resolution: still gone
+ok     the game in a window: dock and bar are there
+       after 86 ms
+ok     a window as large as the screen, with its title bar: they stay
+ok     full again: gone
+       after 315 ms
+ok     the game is over: they are back
+       after 80 ms
+ok     still the same program
+== he has said that it is a game
+ok     dock and bar are there at first
+ok     a normal window gets the round buttons
+ok     a game without a border: dock and bar are gone
+       after 55 ms, with its start
+       other resolution: 0 800x600, screen now 800x600
+ok     another resolution: still gone
+ok     it did not start again
+ok     the old resolution: still gone
+ok     the game in a window: dock and bar are there
+       after 1316 ms
+ok     no round buttons for it
+ok     a window as large as the screen, with its title bar: they stay
+ok     full again: gone
+       after 128 ms
+ok     the game is over: they are back
+       after 82 ms
+ok     still the same program
+ok     started in the middle of a game: never seen
+ok     and there when the game is over
+all good
+== its log
+2027-01-02T20:17:41 started 
+2027-01-02T20:17:41 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1024x768 at 0,0 100 %
+2027-01-02T20:17:41 live copies of windows: False, of the desktop: False
+2027-01-02T20:17:48 icon list not used: 1 right, 0 wrong
+2027-01-02T20:18:00 makes room for a full screen: game.exe, WindowsForms10.Window.8.app.0.34f5582_r6_ad1
+2027-01-02T20:18:23 makes room for a full screen: game.exe, WindowsForms10.Window.8.app.0.34f5582_r6_ad1
+2027-01-02T20:18:34 started 
+2027-01-02T20:18:35 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1024x768 at 0,0 100 %
+2027-01-02T20:18:35 live copies of windows: False, of the desktop: False
+2027-01-02T20:18:41 icon list not used: 1 right, 0 wrong
+2027-01-02T20:18:53 makes room for a full screen: game.exe, WindowsForms10.Window.8.app.0.34f5582_r6_ad1, a game
+2027-01-02T20:19:17 makes room for a full screen: game.exe, WindowsForms10.Window.8.app.0.34f5582_r6_ad1, a game
+2027-01-02T20:19:36 started 
+2027-01-02T20:19:37 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1024x768 at 0,0 100 %
+2027-01-02T20:19:37 live copies of windows: False, of the desktop: False
+2027-01-02T20:19:37 makes room for a full screen: game.exe, WindowsForms10.Window.8.app.0.34f5582_r6_ad1, a game
+2027-01-02T20:19:43 icon list not used: 1 right, 0 wrong
