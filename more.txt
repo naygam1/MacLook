@@ -1,0 +1,27 @@
+screen: 0
+ok     a note is kept while it is written
+ok     copied
+ok     pasted
+ok     taken back
+ok     the app from before has the keyboard again
+ok     the note does not change any more
+ok     the timer runs
+ok     paused
+ok     a minute more
+ok     back to the start
+ok     a minute less
+20:18:25 measuring starts
+20:18:57 work in 30 seconds with six widgets: 1.4 s, own RAM 239 MB
+ok     screen time is counted
+ok     quiet before it is over
+ok     over
+ok     stopped with the button
+running: 2
+2027-01-02T20:17:38 started 
+2027-01-02T20:17:38 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:17:38 live copies of windows: False, of the desktop: False
+2027-01-02T20:17:45 icon list not used: 1 right, 0 wrong
+2027-01-02T20:19:20 started 
+2027-01-02T20:19:21 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:19:21 live copies of windows: False, of the desktop: False
+2027-01-02T20:19:27 icon list not used: 1 right, 0 wrong

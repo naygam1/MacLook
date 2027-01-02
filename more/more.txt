@@ -1,0 +1,30 @@
+ok     a note is kept as it is typed
+ok     up, to the start of the line, five letters away
+ok     taken back
+ok     all marked, written over
+ok     taken back too
+ok     clicked behind the first line
+ok     a smiley at the end
+ok     both halves of it away again
+ok     two lines marked with the mouse, away
+ok     no longer than 4000 letters
+ok     a note that fits is shown whole
+ok     a longer one ends with three dots
+ok     five minutes at first
+ok     one more
+ok     runs
+ok     stands still
+ok     a minute more
+ok     goes on
+ok     back to the start
+ok     quiet until it is over
+ok     rings when it is over
+ok     quiet again
+ok     over long ago, while the PC was off: no noise
+ok     hours and apps add up
+ok     the drive with Windows comes first
+ok     the connection is measured
+ok     everything comes to rest: more-clear
+ok     everything comes to rest: more-light
+ok     everything comes to rest: more-solid
+all good
