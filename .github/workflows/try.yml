@@ -6,6 +6,7 @@ permissions:
   contents: write
 jobs:
   try:
+    if: "!contains(github.event.head_commit.message, 'only the clocks')"
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -27,6 +28,7 @@ jobs:
         run: |
           mkdir -p r && cp -r out old out.txt old.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
   off:
+    if: "!contains(github.event.head_commit.message, 'only the clocks')"
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -48,6 +50,7 @@ jobs:
         run: |
           mkdir -p r && cp -r short full short.txt full.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
   keys:
+    if: "!contains(github.event.head_commit.message, 'only the clocks')"
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -68,6 +71,7 @@ jobs:
         run: |
           mkdir -p r && cp -r keys keys.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
   more:
+    if: "!contains(github.event.head_commit.message, 'only the clocks')"
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -89,6 +93,7 @@ jobs:
         run: |
           mkdir -p r && cp -r more more.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
   freeze:
+    if: "!contains(github.event.head_commit.message, 'only the clocks')"
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -109,6 +114,7 @@ jobs:
         run: |
           mkdir -p r && cp -r freeze freeze.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
   show:
+    if: "!contains(github.event.head_commit.message, 'only the clocks')"
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -129,6 +135,7 @@ jobs:
         run: |
           mkdir -p r && cp -r show show.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
   mem:
+    if: "!contains(github.event.head_commit.message, 'only the clocks')"
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -153,6 +160,7 @@ jobs:
         run: |
           mkdir -p r && cp mem.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
   games:
+    if: "!contains(github.event.head_commit.message, 'only the clocks')"
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -173,6 +181,7 @@ jobs:
         run: |
           mkdir -p r && cp -r games games.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
   look:
+    if: "!contains(github.event.head_commit.message, 'only the clocks')"
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
