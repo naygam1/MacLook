@@ -6,9 +6,10 @@ function Shot($name) { $script:n++; $b = New-Object Drawing.Bitmap 1920, 1080; $
 function Is($what, $ok, $but = '') { if ($ok) { "ok     $what" } else { "WRONG  ${what}: $but" } }
 function Card($w) { ([C]::Cards() -split ' ' | Where-Object { [Math]::Abs([int]($_ -split ',')[2] - $w) -lt 3 } | Select-Object -First 1) -split ',' | ForEach-Object { [int]$_ } }
 function Kept($kind) { Start-Sleep -Milliseconds 700; (Get-Content "$app\widgets.json" -Raw | ConvertFrom-Json).Widgets | Where-Object Kind -eq $kind | Select-Object -First 1 }
+function Tidy { $o = Get-Process SystemProperties* -ErrorAction SilentlyContinue; if ($o) { $o | Stop-Process -Force; Start-Sleep -Milliseconds 400 } } # a message of Windows about its paging file, in the middle of the screen
 function Hit($x, $y, $wait = 600) { [S]::Click($x, $y); Start-Sleep -Milliseconds $wait }
-function Pull($x0, $y0, $x1, $y1, $ms, $name) { [S]::Move($x0, $y0); Start-Sleep -Milliseconds 200; [S]::Down(); Start-Sleep -Milliseconds 60; [S]::Slide($x0, $y0, $x1, $y1, $ms); Start-Sleep -Milliseconds 450; if ($name) { Shot $name }; [S]::Up(); Start-Sleep -Milliseconds 900 }
-function Edit($x, $y) { [S]::RightClick($x, $y); Start-Sleep -Milliseconds 900; [Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}'); Start-Sleep -Milliseconds 1700 }
+function Pull($x0, $y0, $x1, $y1, $ms, $name) { Tidy; [S]::Move($x0, $y0); Start-Sleep -Milliseconds 200; [S]::Down(); Start-Sleep -Milliseconds 60; [S]::Slide($x0, $y0, $x1, $y1, $ms); Start-Sleep -Milliseconds 450; if ($name) { Shot $name }; [S]::Up(); Start-Sleep -Milliseconds 900 }
+function Edit($x, $y) { Tidy; [S]::RightClick($x, $y); Start-Sleep -Milliseconds 900; [Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}'); Start-Sleep -Milliseconds 1700 }
 $w = @(@('clock', 0, 16, 14), @('glassclock', 1, 1100, 400)) | ForEach-Object { @{ Kind = $_[0]; Size = $_[1]; X = $_[2]; Y = $_[3]; Arg = ''; Screen = 0; On = '' } }; Set-Content "$app\widgets.json" (@{ Widgets = $w; Todos = @() } | ConvertTo-Json -Depth 4); Set-Content "$app\settings.json" '{ "Weekday": false, "Date": false }'
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1; Start-Process $path; Start-Sleep 9; Shot 'start'; "widgets: $([C]::Cards())"; [C]::Answers(); $low = [S]::Work().B
 $c = Card 164; $x = $c[0] + 82; $y = $c[1] + 82; Pull $x $y 967 470 900 'in-the-middle'; $c = Card 164; Is 'the round clock stands in the middle of the screen' ($c[0] -eq 878) "$c"; Is 'and that is kept' ((Kept clock).Mid -eq 1) "$((Kept clock).Mid)"; [C]::Answers()
