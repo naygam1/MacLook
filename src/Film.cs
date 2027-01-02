@@ -35,7 +35,7 @@ sealed class Film
     public static void Stop() { since = 0; halt?.Set(); Shown(); }
     /// Before the program ends: the file can only be played once its last part is written.
     public static void Quit() { var p = run; Stop(); p?.WaitForExit(8000); }
-    static void Shown() { foreach (var b in Shell.Bars) b.Dirty = true; if (Pop.Cur != null) Pop.Cur.Dirty = true; }
+    static void Shown() { Island.Check(); foreach (var b in Shell.Bars) b.Dirty = true; if (Pop.Cur != null) Pop.Cur.Dirty = true; }
     /// The second copy: records until it is told to stop, or until the first one is gone.
     public static int Work(IntPtr screen, int parent, string to)
     {

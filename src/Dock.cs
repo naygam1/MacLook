@@ -200,7 +200,7 @@ sealed class Dock : Surface
     List<MI> Choices()
     {
         var o = Set.I; void To(int s) { o.Side = s; Set.Changed(); Shell.Build(); }
-        return [new(o.DockHide ? "Turn Hiding Off" : "Turn Hiding On", () => { o.DockHide = !o.DockHide; Set.Changed(true); }), new(o.Magnify ? "Turn Magnification Off" : "Turn Magnification On", () => { o.Magnify = !o.Magnify; Set.Changed(); }), null, new("Position on Left", () => To(1), Tick: o.Side == 1), new("Position on Bottom", () => To(0), Tick: o.Side == 0), new("Position on Right", () => To(2), Tick: o.Side == 2), null, new("Dock Settings…", () => SettingsWindow.Toggle(mon, 1, true))];
+        return [new(o.DockHide ? "Turn Hiding Off" : "Turn Hiding On", () => { o.DockHide = !o.DockHide; Set.Changed(true); }), new(o.Magnify ? "Turn Magnification Off" : "Turn Magnification On", () => { o.Magnify = !o.Magnify; Set.Changed(); }), null, new("Position on Left", () => To(1), Tick: o.Side == 1), new("Position on Bottom", () => To(0), Tick: o.Side == 0), new("Position on Right", () => To(2), Tick: o.Side == 2), null, new("Dock Settings…", () => SettingsWindow.Toggle(mon, "Dock"))];
     }
 }
 

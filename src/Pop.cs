@@ -55,7 +55,7 @@ sealed class Menu : Pop
         {
             if (i == null) { G.Box(Pad + 16, y + LineH / 2, w - 32, 1, 0, Look.Line); y += LineH; n++; continue; }
             if (i.On && Over(Pad + 6, y, w - 12, RowH) && lastY != MY) { sel = n; lastY = MY; } bool lit = sel == n; float x = Pad + 17 + (ticks ? 16 : 0); var c = lit ? Look.Gray(1) : i.On ? Look.Ink : Look.Ink.At(.32f);
-            if (lit) G.Box(Pad + 6, y, w - 12, RowH, 8, Look.Accent); if (i.Tick) G.Sym("checkmark_alt", Pad + 20, y + RowH / 2f, 13, c); G.Text(i.Text, x, y + RowH / 2f, 13, c, 400, -1, 332); if (i.Key != "") G.Text(i.Key, Pad + w - 17, y + RowH / 2f, 12, lit ? c : Look.Soft, 400, 1);
+            if (lit) G.Box(Pad + 6, y, w - 12, RowH, 8, Look.Accent); if (i.Tick) G.Sym(Set.I.Hearts ? "heart_fill" : "checkmark_alt", Pad + 20, y + RowH / 2f, 13, c); G.Text(i.Text, x, y + RowH / 2f, 13, c, 400, -1, 332); if (i.Key != "") G.Text(i.Key, Pad + w - 17, y + RowH / 2f, 12, lit ? c : Look.Soft, 400, 1);
             if (Up && lit && Over(Pad, y, w, RowH)) Choose(i); y += RowH; n++;
         }
     }

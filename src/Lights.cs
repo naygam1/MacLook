@@ -45,5 +45,5 @@ sealed class Lights : Surface
         if (i == 0) N.PostMessageW(win, 0x10, 0, 0); else if (i == 1) Lids.Down(win); else N.ShowWindowAsync(win, N.IsZoomed(win) ? 9 : 3);
     }
     /// No glass: that would have to be drawn again for every picture of a moving wallpaper.
-    protected override void Draw() { if (Down) Pop.Down(); G.Alpha = Ease("seen", 1, .22f); G.Box(Pad, Pad, Wd, Hg, Hg / 2, Look.Gray(Look.Dark ? .12f : .97f, .90f)); G.Ring(Pad, Pad, Wd, Hg, Hg / 2, Look.Line); Do(Buttons(Pad + 15, Pad + Hg / 2, Works)); }
+    protected override void Draw() { if (Down) Pop.Down(); G.Alpha = Ease("seen", 1, .22f); var b = Look.Base(Look.Dark ? .12f : .97f); G.Box(Pad, Pad, Wd, Hg, Hg / 2, new(b.X, b.Y, b.Z, .90f)); G.Ring(Pad, Pad, Wd, Hg, Hg / 2, Look.Line); Do(Buttons(Pad + 15, Pad + Hg / 2, Works)); }
 }

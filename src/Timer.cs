@@ -8,7 +8,7 @@ static class Egg
     public readonly record struct State(int Length, long End, long Left) { public bool Runs => End > 0; public bool Done => End == 0 && Left < 0; public bool Fresh => End == 0 && Left == 0; public long Now => Runs ? Math.Max(0, End - Clock) : Done ? 0 : Fresh ? Length * 1000L : Left; }
     static long Clock => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public static State Of(Placed p) { var a = p.Arg.Split(' '); long N(int i) => i < a.Length && long.TryParse(a[i], out var v) ? v : 0; return new(N(0) is >= 60 and <= 86400 and var n ? (int)n : 300, N(1), N(2)); }
-    static void Put(Placed p, int length, long end = 0, long left = 0) { Board.Note(p, $"{length} {end} {left}"); Wind(); }
+    static void Put(Placed p, int length, long end = 0, long left = 0) { Board.Note(p, $"{length} {end} {left}"); Wind(); Island.Check(); }
     /// Starts it, pauses it or lets it go on.
     public static void Go(Placed p) { var e = Of(p); if (e.Runs) Put(p, e.Length, 0, Math.Max(1, e.Now)); else Put(p, e.Length, Clock + e.Now); }
     public static void Set(Placed p, int length) { bool over = Of(p).Done; Put(p, length); if (over) Bell.Stop(); }
@@ -31,14 +31,14 @@ static class Egg
 sealed class Bell : Surface
 {
     [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern bool PlaySoundW(string file, IntPtr m, uint how);
-    const int Edge = 40, Wd = 312, Hg = 64, Off = 12; static Bell cur; public static bool Rings { get; private set; } readonly string what; bool away;
+    const int Edge = 40, Wd = 312, Hg = 64, Off = 12; static Bell cur; public static bool Rings { get; private set; } public static string What { get; private set; } = ""; readonly string what; bool away;
     Bell(Mon m, string what, float x, float y) : base(m, x - Edge, y - Edge, Wd + 2 * Edge, Hg + 2 * Edge, true) => this.what = what;
     public static void Ring(string what)
     {
-        Rings = true; if (!App.Shots) PlaySoundW(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media", "Alarm01.wav"), 0, 0x20009); App.After("bell", Shell.Gaming ? 8_000 : 60_000, Stop); if (Shell.Gaming) return;
+        Rings = true; if (!App.Shots) PlaySoundW(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media", "Alarm01.wav"), 0, 0x20009); App.After("bell", Shell.Gaming ? 8_000 : 60_000, Stop); What = what + (what.StartsWith("1 ") && what.IndexOf(' ', 2) < 0 ? " is over" : " are over"); if (Shell.Gaming || Island.Rings()) return;
         cur?.Destroy(); var m = App.Shots ? N.Monitors().First(m => m.Primary) : Shell.Here; var a = Shell.Area(m); cur = new Bell(m, what, (a.R - m.R.L) / m.Z - Wd - Off, (a.T - m.R.T) / m.Z + 10); cur.Show(true); Desk.Search();
     }
-    public static void Stop() { if (!Rings) return; Rings = false; App.Stop("bell"); if (!App.Shots) PlaySoundW(null, 0, 0); if (cur != null) { cur.away = true; cur.Dirty = true; } Board.Touch("timer"); }
+    public static void Stop() { if (!Rings) return; Rings = false; App.Stop("bell"); if (!App.Shots) PlaySoundW(null, 0, 0); if (cur != null) { cur.away = true; cur.Dirty = true; } Board.Touch("timer"); Island.Check(); }
     public override void Destroy() { base.Destroy(); if (cur == this) cur = null; }
     protected override void Draw()
     {

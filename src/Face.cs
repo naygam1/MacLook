@@ -18,8 +18,8 @@ static class Face
     /// The card under it. Style: 0 clear glass, 1 frosted glass, 2 solid in the colours of the app.
     public static (Glass glass, (Color4 top, Color4 low)? fill, float ink) Plate(Placed p, int style, bool live)
     {
-        bool dark = Look.Dark; if (style == 0) return (Look.Dock with { Tint = new(.06f), TintA = Look.Mix(.10f, .50f, Set.I.Glass), Bezel = 15, Bend = 30, Sharp = 0, Shadow = .30f }, null, -1); if (style == 1) return (Look.Panel with { Bezel = 13, Shadow = .32f }, null, dark ? 1 : 0);
-        var solid = new Glass(new(dark ? .13f : .985f), 1, 6, 0, 0, 1, dark ? .26f : .4f, .32f); if (p.Kind != "weather") return (solid, null, dark ? 1 : 0); var r = !live ? Weather.Sample : City.From(p.Arg) is { } c ? Weather.Of(c) : null; bool day = r?.Day ?? true, grey = r?.Code is 3 or >= 45;
+        bool dark = Look.Dark; if (style == 0) return (Look.Dock with { Tint = Look.Base(.06f), TintA = Look.Mix(.10f, .50f, Set.I.Glass), Bezel = 15, Bend = 30, Sharp = 0, Shadow = .30f }, null, -1); if (style == 1) return (Look.Panel with { Bezel = 13, Shadow = .32f }, null, dark ? 1 : 0);
+        var solid = new Glass(Look.Base(dark ? .13f : .985f), 1, 6, 0, 0, 1, dark ? .26f : .4f, .32f); if (p.Kind != "weather") return (solid, null, dark ? 1 : 0); var r = !live ? Weather.Sample : City.From(p.Arg) is { } c ? Weather.Of(c) : null; bool day = r?.Day ?? true, grey = r?.Code is 3 or >= 45;
         return (solid, day ? grey ? (Look.C(0x6D8299), Look.C(0x94A6B5)) : (Look.C(0x2C7BD6), Look.C(0x78BDF2)) : grey ? (Look.C(0x1D2632), Look.C(0x3A4757)) : (Look.C(0x070E2B), Look.C(0x2E3E78)), 1);
     }
 

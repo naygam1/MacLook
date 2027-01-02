@@ -55,7 +55,8 @@ abstract unsafe partial class Surface
     public int X, Y; public readonly int PW, PH; public readonly float W, H, Z; public int Mg => (int)MathF.Ceiling(G.M * Z);
     protected int SX(float x) => X + (int)MathF.Round(x * Z); protected int SY(float y) => Y + (int)MathF.Round(y * Z);
     IDXGISwapChain1 chain; IDCompositionTarget target; public ID3D11Texture2D Back; public ID3D11RenderTargetView Rtv; public ID2D1Bitmap1 Bmp; public Scene Scene; protected bool Reserved;
-    public bool Visible { get; private set; } public bool Dirty = true, Busy, Gone, Behind; /* Behind = the picture under the glass has changed */ bool drawing; long last; protected float Dt;
+    public bool Visible { get; private set; } /// Calm = something in it goes on moving for as long as it is there. It is drawn 60 times a second, and nothing has to wait for it.
+    public bool Calm; public long Next; public bool Dirty = true, Busy, Gone, Behind; /* Behind = the picture under the glass has changed */ bool drawing; long last; protected float Dt;
     protected float MX = -9999, MY = -9999, Wheel; protected bool Down, Up, RUp, Held; protected string Active; float downX, downY;
     readonly Dictionary<string, Spring> springs = new();
     public virtual float Sigma => Look.Sigma;
@@ -203,11 +204,25 @@ static class Look
     public static Color4 Gray(float v, float a = 1) => new(v, v, v, a);
     public static Color4 Ink => Gray(Dark ? 1 : 0, Dark ? .95f : .87f); public static Color4 Soft => Gray(Dark ? 1 : 0, Dark ? .60f : .52f); public static Color4 Line => Gray(Dark ? 1 : 0, Dark ? .13f : .11f);
     public static Color4 Fill(float a = 1) => Gray(Dark ? 1 : 0, (Dark ? .13f : .075f) * a);
-    public static Color4 Accent => C(Set.I.Accent); public static float Mix(float a, float b, float t) => a + (b - a) * t;
+    /// A surface that would be this grey, with a little of the theme's colour in it.
+    public static Vector3 Base(float v)
+    {
+        if (Set.I.Tone == 0 && tone == default) return new(v); var c = gliding ? tone : Rgb(Set.I.Tone); if (c == default) return new(v); float l = c.X * .3f + c.Y * .59f + c.Z * .11f, k = v < .5f ? Math.Min(2.3f * v, .5f) : .16f; if (v > .96f) v = .97f; return Vector3.Clamp(new Vector3(v) + (c - new Vector3(l)) * k, Vector3.Zero, Vector3.One);
+    }
+    // colours that change glide from the old ones to the new ones
+    static Vector3 tone, accent, tone0, accent0; static bool gliding; static long from;
+    public static void Glide()
+    {
+        if (App.Shots) return; if (accent == default) { (accent, tone) = (Rgb(Set.I.Accent), Rgb(Set.I.Tone)); return; } (accent0, tone0, from, gliding) = (accent, tone, Environment.TickCount64, true); App.Every("glide", 4, () =>
+        {
+            float t = Math.Clamp((Environment.TickCount64 - from) / 450f, 0, 1), s = t * t * (3 - 2 * t); accent = Vector3.Lerp(accent0, Rgb(Set.I.Accent), s); tone = Vector3.Lerp(tone0, Rgb(Set.I.Tone), s); foreach (var f in Surface.All) f.Dirty = true; if (t >= 1) { gliding = false; App.Stop("glide"); }
+        });
+    }
+    public static Color4 Accent => gliding ? new(accent.X, accent.Y, accent.Z, 1) : C(Set.I.Accent); public static float Mix(float a, float b, float t) => a + (b - a) * t;
     public static float Sigma => Mix(1.2f, 13, g);
     /// The dock: clear enough to see the desktop through it.
-    public static Glass Dock { get { var t = Set.I.DockTint; return new(t != 0 ? Rgb(t) : new(Dark ? .08f : 1), t != 0 ? Mix(.30f, .78f, g) : Dark ? Mix(.06f, .72f, g) : Mix(.05f, .66f, g), 17, 34, Mix(.45f, 0, g), 1.25f, .62f, .34f); } }
+    public static Glass Dock { get { var t = Set.I.DockTint; return new(t != 0 ? Rgb(t) : Base(Dark ? .08f : 1), t != 0 ? Mix(.30f, .78f, g) : Dark ? Mix(.06f, .72f, g) : Mix(.05f, .66f, g), 17, 34, Mix(.45f, 0, g), 1.25f, .62f, .34f); } }
     /// Menus and panels: calmer, so the text on them can be read.
-    public static Glass Panel => new(new(Dark ? .10f : 1), Dark ? Mix(.44f, .88f, g) : Mix(.50f, .90f, g), 13, 24, 0, 1.45f, .55f, .42f);
+    public static Glass Panel => new(Base(Dark ? .10f : 1), Dark ? Mix(.44f, .88f, g) : Mix(.50f, .90f, g), 13, 24, 0, 1.45f, .55f, .42f);
     public static Glass Label => Panel with { Bezel = 7, Bend = 9, Shadow = .25f, TintA = MathF.Min(.92f, Panel.TintA + .12f) };
 }

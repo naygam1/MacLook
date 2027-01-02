@@ -17,6 +17,7 @@ abstract partial class Surface
     protected bool Switch(string id, float x, float y, bool on)
     {
         bool hit = Click(id, x - 4, y - 14, 46, 28); float t = Ease(id, on ? 1 : 0, .26f, .85f), p = Ease(id + "p", Active == id, .16f), c = Math.Clamp(t, 0, 1); G.Box(x, y - 10, 38, 20, 10, Look.Fill(1.9f)); if (c > 0) G.Box(x, y - 10, 38, 20, 10, Look.Accent.At(c));
+        if (Set.I.Hearts) { float hx = x + 10 + 18 * t; G.Sym("heart_fill", hx, y + .8f, 15 + 2 * p, Look.Gray(0, .18f)); G.Sym("heart_fill", hx, y, 15 + 2 * p, Look.Gray(1)); return hit; }
         float kw = 21 + 3 * p, kx = x + 2 + (34 - kw) * t; G.Box(kx - .5f, y - 7.5f, kw + 1, 16.5f, 8.25f, Look.Gray(0, .16f)); G.Box(kx, y - 8, kw, 16, 8, Look.Gray(1)); return hit;
     }
     protected bool Push(string id, float x, float y, float w, string text, bool main = false, float h = 26)

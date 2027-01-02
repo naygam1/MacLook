@@ -26,7 +26,9 @@ sealed class Art
         return a;
     }
     public static void Forget(string name) { foreach (var k in all.Keys.Where(k => k.Contains(@"\" + name + ".png")).ToList()) all.Remove(k); }
-    public static Art From(Stream s) { var a = new Art(); using var b = new Bitmap(s); a.Kind = 1; a.px = Middle(b, out a.n); a.Fit(); return a; }
+    /// The colours of a picture that was read with From.
+    public (uint accent, uint tone)? Colours;
+    public static Art From(Stream s) { var a = new Art(); using var b = new Bitmap(s); a.Kind = 1; a.px = Middle(b, out a.n); a.Fit(); a.Colours = Themes.Colours(MemoryMarshal.AsBytes(a.px.AsSpan())); return a; }
     /// Halves a picture that is much larger than it is ever shown, which is 150 points in a dock at its largest.
     void Fit()
     {

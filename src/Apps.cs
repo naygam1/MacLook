@@ -28,7 +28,7 @@ static class Catalog
                 foreach (dynamic i in shell.NameSpace("shell:AppsFolder").Items())
                 {
                     string name = i.Name, path = i.Path, exe = i.ExtendedProperty("System.Link.TargetParsingPath") as string ?? "", end = System.IO.Path.GetExtension(exe).ToLowerInvariant();
-                    if (path.StartsWith("http") || end is ".html" or ".htm" or ".txt" or ".url" or ".chm" or ".pdf" || name.Contains("ninstall") || name == "Mac Look" || exe.IndexOf(":\\") == 1 && !System.IO.Path.Exists(exe)) continue; // the last one: its program was deleted
+                    if (path.StartsWith("http") || end is ".html" or ".htm" or ".txt" or ".url" or ".chm" or ".pdf" || name.Contains("ninstall") || name == App.Name || exe.IndexOf(":\\") == 1 && !System.IO.Path.Exists(exe)) continue; // the last one: its program was deleted
                     if (path == "Microsoft.Windows.Explorer") { l.Add(new() { Name = "Finder", Path = path }); continue; }
                     bool game = path.StartsWith("steam://rungameid/") && path != "steam://rungameid/431960" || games.Contains(name), tool = path.StartsWith("{1AC14E77") || path.StartsWith("{D65231B0") || path.StartsWith("{F38BF404") || path.StartsWith("Microsoft.Windows.") || path.StartsWith("MicrosoftWindows.") || end is ".msc" || exe.StartsWith(Environment.SystemDirectory, StringComparison.OrdinalIgnoreCase);
                     l.Add(new() { Name = name.Replace("(R)", "").Replace("®", "").Trim(), Path = path, Exe = exe, Link = links.GetValueOrDefault(name), Kind = game ? 1 : tool ? 2 : 0 });

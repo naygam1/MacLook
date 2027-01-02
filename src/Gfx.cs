@@ -33,7 +33,7 @@ static unsafe class G
     public const int M = 48; // how much of the picture around a window is kept, so the glass can bend it at the edges
     public static ID3D11Device Dev; public static ID3D11DeviceContext Ctx; public static string Card; static IDXGIFactory2 fac; static IDCompositionDevice comp;
     static ID2D1DeviceContext D; static ID2D1SolidColorBrush brush; static IDWriteFactory5 dw; static IDWriteFontCollection fonts;
-    static ID3D11VertexShader vs; static ID3D11PixelShader psCopy, psBlur, psGlass, psIcon, psSuck, psPane; static ID2D1Factory1 f2; static ID2D1StrokeStyle1 soft; static ID3D11Buffer cb; static ID3D11SamplerState lin, mip; static ID3D11BlendState over; static ID3D11RasterizerState rast;
+    static ID3D11VertexShader vs; static ID3D11PixelShader psCopy, psBlur, psGlass, psIcon, psSuck, psPane, psIsle; static ID2D1Factory1 f2; static ID2D1StrokeStyle1 soft; static ID3D11Buffer cb; static ID3D11SamplerState lin, mip; static ID3D11BlendState over; static ID3D11RasterizerState rast;
     static bool flat; static Surface cur; static float unit = 1; // unit = how many pixels one unit of the current window has
     static float zoom = 1, zx, zy; public static float Alpha = 1;
 
@@ -87,6 +87,15 @@ static unsafe class G
           float u=(c-l)/max(r-l,1), v=(a-T.x)/max(T.y-T.x,1); float4 t=X0.Sample(Q,F.y>0?float2(u,v):F.y<0?float2(u,1-v):F.x>0?float2(v,u):float2(1-v,u))*saturate(d+.5);
           t.a+=F.w*exp(-pow(max(-d,0)/17,2))*(1-t.a); return t*B.x; }
 
+        // The island: two dark boxes that melt into each other when they are close, and into the edge of the screen if it hangs from there. A, T: the boxes; B: strength, their corners, reach of the melting; F: where the dark begins to clear and where it is clear, how clear it gets, how wide it melts into the edge; D.x: shadow
+        float rbox(float2 p,float4 b,float r){ float2 h=b.zw*.5,q=abs(p-b.xy-h)-h+r; return length(max(q,0))+min(max(q.x,q.y),0)-r; }
+        float melt(float a,float b,float k){ float h=saturate(.5+.5*(b-a)/k); return lerp(b,a,h)-k*h*(1-h); }
+        float shape(float2 p){ float d=rbox(p,A,B.y); if(T.z>0) d=melt(d,rbox(p,T,B.z),B.w); if(F.w>0) d=melt(d,p.y+.5,F.w); return d; }
+        float4 isle(V i):SV_Target{
+          float2 p=i.q; float d=shape(p),cov=saturate(.5-d),g=smoothstep(F.x,F.y,p.y)*F.z; float2 n=float2(shape(p+float2(.5,0))-shape(p-float2(.5,0)),shape(p+float2(0,.5))-shape(p-float2(0,.5))); n/=max(length(n),1e-4); float3 c=0;
+          [branch] if(g>.002){ float m=1-saturate(-d/(15*E.x)); float3 b=behind(p-n*26*E.x*(1-sqrt(saturate(1-m*m))),0); b=lerp(dot(b,lw),b,1.25)*.74; c=b*g+g*.62*shine(n)*saturate(1-abs(d+.8)/.95); }
+          float2 q=p-float2(0,5*E.x); float s=rbox(q,A,B.y); if(T.z>0) s=melt(s,rbox(q,T,B.z),B.w); float dark=D.x*exp(-pow(max(s,0)/(17*E.x),2)*2)*(1-cov); return float4(saturate(c)*cov,cov+dark)*B.x; }
+
         // A picture on a card that may stand at an angle. U, F, D (xyz): turn a pixel into a place on the card; their w: colour of the frame; A: size of the card, corner, reach of the shadow; T: which part of the picture; B: strength, shadow, frame, brightness; E.x: how far the shadow falls
         float box(float2 p){ float2 h=A.xy*.5, e=abs(p-h)-h+A.z; return length(max(e,0))+min(max(e.x,e.y),0)-A.z; }
         float4 pane(V i):SV_Target{
@@ -105,7 +114,7 @@ static unsafe class G
         var x = Dev.QueryInterface<IDXGIDevice>(); Card = x.GetAdapter().Description.Description; fac = x.GetAdapter().GetParent<IDXGIFactory2>(); comp = DComp.DCompositionCreateDevice<IDCompositionDevice>(x);
         f2 = D2D1.D2D1CreateFactory<ID2D1Factory1>(); soft = f2.CreateStrokeStyle(new StrokeStyleProperties1 { StartCap = CapStyle.Round, EndCap = CapStyle.Round, DashCap = CapStyle.Round, LineJoin = LineJoin.Round, MiterLimit = 4 }); D = f2.CreateDevice(x).CreateDeviceContext(DeviceContextOptions.None); brush = D.CreateSolidColorBrush(new Color4(1, 1, 1)); D.TextAntialiasMode = Vortice.Direct2D1.TextAntialiasMode.Grayscale;
         dw = DWrite.DWriteCreateFactory<IDWriteFactory5>(); IDWriteFontSetBuilder1 set = dw.CreateFontSetBuilder(); foreach (var f in new[] { "Inter.ttf", "Symbols.ttf" }) set.AddFontFile(dw.CreateFontFileReference(Path.Combine(AppContext.BaseDirectory, "assets", f))); fonts = dw.CreateFontCollectionFromFontSet(set.CreateFontSet());
-        vs = Dev.CreateVertexShader(Compile("vs", "vs_5_0")); psCopy = Dev.CreatePixelShader(Compile("copy", "ps_5_0")); psBlur = Dev.CreatePixelShader(Compile("blur", "ps_5_0")); psGlass = Dev.CreatePixelShader(Compile("glass", "ps_5_0")); psIcon = Dev.CreatePixelShader(Compile("icon", "ps_5_0")); psSuck = Dev.CreatePixelShader(Compile("suck", "ps_5_0")); psPane = Dev.CreatePixelShader(Compile("pane", "ps_5_0"));
+        vs = Dev.CreateVertexShader(Compile("vs", "vs_5_0")); psCopy = Dev.CreatePixelShader(Compile("copy", "ps_5_0")); psBlur = Dev.CreatePixelShader(Compile("blur", "ps_5_0")); psGlass = Dev.CreatePixelShader(Compile("glass", "ps_5_0")); psIcon = Dev.CreatePixelShader(Compile("icon", "ps_5_0")); psSuck = Dev.CreatePixelShader(Compile("suck", "ps_5_0")); psPane = Dev.CreatePixelShader(Compile("pane", "ps_5_0")); psIsle = Dev.CreatePixelShader(Compile("isle", "ps_5_0"));
         cb = Dev.CreateBuffer((uint)sizeof(Con), BindFlags.ConstantBuffer); lin = Dev.CreateSamplerState(SamplerDescription.LinearClamp); mip = Dev.CreateSamplerState(new SamplerDescription(D11.Filter.Anisotropic, TextureAddressMode.Clamp, TextureAddressMode.Clamp, TextureAddressMode.Clamp, -.6f, 8, ComparisonFunction.Never, 0, float.MaxValue));
         over = Dev.CreateBlendState(new D11.BlendDescription(D11.Blend.One, D11.Blend.InverseSourceAlpha)); rast = Dev.CreateRasterizerState(new RasterizerDescription(CullMode.None, D11.FillMode.Solid) { ScissorEnable = true });
     }
@@ -192,6 +201,12 @@ static unsafe class G
         Shade(psGlass, new Con { R = new(x, y, w, h), S = new(cur.PW, cur.PH, cur.Mg, 0), A = new(R, bez, g.Bend * bez / g.Bezel, g.Sharp), T = new(g.Tint, g.TintA), B = new(alpha, g.Sat, g.Rim, g.Shadow), E = new(0, 0, k, g.Shadow > 0 ? 44 * unit : 3), F = new(6 * unit, 26 * unit, g.Light, g.Fade * unit), U = cur.Scene.Edge }, cur.Scene.Full.S, cur.Scene.Soft.S);
     }
 
+    /// The dark shape of the island, and of the small one beside it if b is wider than 0. clear = how far it is glass between the heights y0 and y1; hang = it melts into the edge of the screen.
+    public static void Isle((float x, float y, float w, float h) a, float ra, (float x, float y, float w, float h) b, float rb, float y0, float y1, float clear, float hang, float shadow, float alpha = 1)
+    {
+        alpha *= Alpha; if (alpha <= .002f || a.w < 1) return; Solid(); float l = b.w > 0 ? Math.Min(a.x, b.x) : a.x, r = b.w > 0 ? Math.Max(a.x + a.w, b.x + b.w) : a.x + a.w, t = a.y, o = b.w > 0 ? Math.Max(a.y + a.h, b.y + b.h) : a.y + a.h; Vector4 Px((float x, float y, float w, float h) q) => new(q.x * unit, q.y * unit, q.w * unit, q.h * unit); float more = 44 * unit;
+        Shade(psIsle, new Con { R = new(l * unit, t * unit, (r - l) * unit, (o - t) * unit), S = new(cur.PW, cur.PH, cur.Mg, 0), E = new(unit, 0, 0, more), A = Px(a), T = b.w > 0 ? Px(b) : default, B = new(alpha, Math.Min(ra, Math.Min(a.w, a.h) / 2) * unit, Math.Min(rb, Math.Min(b.w, b.h) / 2) * unit, 11 * unit), F = new(y0 * unit, Math.Max(y1, y0 + 1) * unit, clear, hang * unit), D = new(shadow, 0, 0, 0), U = cur.Scene?.Edge ?? default }, cur.Scene?.Full?.S, cur.Scene?.Soft?.S);
+    }
     /// An app icon in the chosen style, or any other picture with rounded corners (style 0).
     public static void Icon(Art a, float x, float y, float s, float round, IconLook look, float press = 0, float alpha = 1, bool shadow = true, bool free = false)
     {
@@ -223,9 +238,9 @@ static unsafe class G
     /// A point of the screen in the units of the window that is being drawn, and how many pixels such a unit has.
     public static Vector2 Here(Vector2 p) => new((p.X - cur.X) / unit, (p.Y - cur.Y) / unit); public static float Unit => unit;
     /// The same, flat. The picture is cut so that it fills the box.
-    public static void Photo(Tex t, float x, float y, float w, float h, float round, float alpha = 1, float shadow = 0)
+    public static void Photo(Tex t, float x, float y, float w, float h, float round, float alpha = 1, float shadow = 0, float high = .5f)
     {
-        float cw = Math.Min(1, w / h * t.H / t.W), ch = Math.Min(1, h / w * t.W / t.H); Pane(t.S, [new(x, y), new(x + w, y), new(x + w, y + h), new(x, y + h)], w, h, round, alpha, shadow, part: new(.5f - cw / 2, .5f - ch / 2, .5f + cw / 2, .5f + ch / 2));
+        float cw = Math.Min(1, w / h * t.H / t.W), ch = Math.Min(1, h / w * t.W / t.H), top = (1 - ch) * high; Pane(t.S, [new(x, y), new(x + w, y), new(x + w, y + h), new(x, y + h)], w, h, round, alpha, shadow, part: new(.5f - cw / 2, top, .5f + cw / 2, top + ch)); // high = which part of a tall picture is seen: 0 the top, 1 the bottom
     }
     /// Part of a circle; from and to: 0 = at the top, 1 = once around.
     public static void Arc(float x, float y, float r, float from, float to, Color4 c, float thick)
@@ -286,6 +301,12 @@ static unsafe class G
         using var b = new System.Drawing.Bitmap(s.PW, s.PH, (int)m.RowPitch, System.Drawing.Imaging.PixelFormat.Format32bppRgb, m.DataPointer); b.Save(file, ImageFormat.Png); Ctx.Unmap(st, 0); t.Dispose();
     }
 
+    static Tex small; static ID3D11Texture2D smallRead;
+    /// A picture of 48 x 27 pixels, painted by someone else, in the normal memory.
+    public static byte[] Small(Action<Tex> paint)
+    {
+        const int w = 48, h = 27; small ??= Target(w, h); smallRead ??= Dev.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, w, h, 1, 1, BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read)); paint(small); Ctx.OMSetRenderTargets((ID3D11RenderTargetView)null); Ctx.CopyResource(smallRead, small.T); var m = Ctx.Map(smallRead, 0, MapMode.Read); var r = new byte[w * h * 4]; for (int y = 0; y < h; y++) new Span<byte>((byte*)m.DataPointer + y * m.RowPitch, w * 4).CopyTo(r.AsSpan(y * w * 4)); Ctx.Unmap(smallRead, 0); return r;
+    }
     static Tex tiny; static ID3D11Texture2D tinyRead;
     /// How bright the desktop picture is in a part of the screen, 0 to 1.
     public static float Luma(Action<Tex> paint)

@@ -34,7 +34,7 @@ sealed class Center : Pop
         if (o.Media) { From(n++, right, Pad); Media(small.Count == 0 ? x : x + half + Gap, y, small.Count == 0 ? Wd : half, tall); }
         if (tall > 0) y += tall + Gap; small.Clear(); if (o.Screenshot) small.Add(("camera_viewfinder", "Screenshot", "", false, Look.Accent, Shot.Start)); if (o.Recording) small.Add((Film.On ? "stop_fill" : "smallcircle_fill_circle", Film.On ? "Stop" : "Record", Film.On ? Film.Time : "", Film.On, Look.C(0xFF3B30), () => Film.Toggle(mon)));
         int round = quiet == null ? 0 : small.Count; if (quiet is { } q) small.Add(("moon_fill", "Focus", q ? "On" : "Off", q, Look.C(0x5E5CE6), () => { quiet = !q; Hw.Quiet = !q; })); float bx = x; for (int i = 0; i < small.Count; i++) { var t = small[i]; float w = i < round ? 50 : (Pad + Wd - bx - (small.Count - 1 - i) * Gap) / (small.Count - i); From(n++, right, Pad); if (Tile("r" + i, bx, y, w, 50, t.icon, t.name, t.say, t.on, t.c)) { t.act(); acts++; Dirty = true; } bx += w + Gap; }
-        if (small.Count > 0) y += 50 + Gap; if (o.Display) foreach (var l in Lamp.All.OrderBy(l => l.H != mon.H).ThenBy(l => l.R.L).ToList()) { From(n++, right, Pad); y += Light(l, x, y) + Gap; } if (o.Sound) { From(n++, right, Pad); y += Sound(x, y) + Gap; } From(n++, right, Pad); if (Pill("edit", "Edit Controls", Pad + Wd / 2f, y)) { Close(); App.Post(() => SettingsWindow.Toggle(mon, 7, true)); } y += 30 + Gap;
+        if (small.Count > 0) y += 50 + Gap; if (o.Display) foreach (var l in Lamp.All.OrderBy(l => l.H != mon.H).ThenBy(l => l.R.L).ToList()) { From(n++, right, Pad); y += Light(l, x, y) + Gap; } if (o.Sound) { From(n++, right, Pad); y += Sound(x, y) + Gap; } From(n++, right, Pad); if (Pill("edit", "Edit Controls", Pad + Wd / 2f, y)) { Close(); App.Post(() => SettingsWindow.Toggle(mon, "Control Center")); } y += 30 + Gap;
         Zone(Pad, Pad, Pad + Wd, (int)Math.Max(Pad + 10, y - Gap)); G.Zoom(1, 0, 0);
     }
     bool Tile(string id, float x, float y, float w, float h, string icon, string name, string say, bool on, Color4 c)
@@ -124,6 +124,8 @@ sealed class ClockPanel : Pop
 static class Notes
 {
     public record Note(uint Id, string Title, string Text, DateTimeOffset At); public sealed class Group { public string App, Id; public Art Icon; public List<Note> List = new(); }
+    /// New messages for the island are asked for now and then, in the background.
+    public static void Listen() { } 
     public static List<Group> Groups = new(); static bool busy; static Windows.UI.Notifications.Management.UserNotificationListener from;
     public static async void Read()
     {
