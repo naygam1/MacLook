@@ -5,7 +5,8 @@ abstract class Pop : Surface
 {
     public static Pop Cur; static string justShut; public readonly string Id; protected float Seen; bool closing; readonly long born = Environment.TickCount64; protected readonly IntPtr Before; static IntPtr gave; static long gaveAt;
     protected Pop(string id, Mon m, float x, float y, float w, float h) : base(m, x, y, w, h, true, false) { Id = id; Before = Cur != null ? Cur.Before : Environment.TickCount64 - gaveAt < 500 ? gave : N.GetForegroundWindow(); }
-    protected virtual float OpenTime => .34f; protected virtual float OpenDamp => .86f;
+    protected virtual float OpenTime => .34f; protected virtual float OpenDamp => .86f; protected virtual float CloseTime => .18f; /// Only its content, as it is once it is open: for a picture of it.
+    protected virtual bool Raw => false;
 
     /// A click on the bar or the dock closes what is open; the button that opened it must then not open it again.
     public static void Down() { justShut = Cur?.Id; Cur?.Close(); }
@@ -15,8 +16,8 @@ abstract class Pop : Surface
 
     protected sealed override void Draw()
     {
-        if (!closing && !Desk.Ready && Environment.TickCount64 - born < 160) { Busy = true; return; } // the windows behind it are still being copied
-        Seen = Ease("seen", closing ? 0 : 1, closing ? .18f : OpenTime, closing ? 1 : OpenDamp, App.Shots ? 1 : 0); if (closing && Seen < .02f) { App.Post(Destroy); return; } G.Alpha = Math.Clamp(Seen * (closing ? 1 : 1.5f), 0, 1); Body();
+        if (Raw) { G.Alpha = 1; Body(); return; } if (!closing && !Desk.Ready && Environment.TickCount64 - born < 160) { Busy = true; return; } // the windows behind it are still being copied
+        Seen = Ease("seen", closing ? 0 : 1, closing ? CloseTime : OpenTime, closing ? 1 : OpenDamp, App.Shots ? 1 : 0); if (closing && Seen < .02f) { App.Post(Destroy); return; } G.Alpha = Math.Clamp(Seen * (closing ? 1 : 1.5f), 0, 1); Body();
     }
     protected abstract void Body();
     public override void Close() { if (closing) return; closing = true; gave = Before; gaveAt = Environment.TickCount64; if (Cur == this) Cur = null; Dirty = true; if (!App.Shots) N.ShowWindow(In, 0); }

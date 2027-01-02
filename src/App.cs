@@ -17,9 +17,9 @@ sealed class Set
     public List<Theme> Mine = new(); public int Parts = 15; public List<string> Walls = new(); public int WallEvery = 60, WallAt; public bool WallAll; // themes: his own, what a click takes, and the wallpapers that are on now
     public Dictionary<string, IconLook> Own = new();
     // dock
-    public float DockSize = 48, DockGap = .28f, DockMag = 78, DockEdge = 5, DockRound = .36f; public bool Magnify = true, DockHide, Genie = true, Jump = true, Dots = true, Labels = true, ShowTrash = true, ShowApps = true; public int Side; public uint DockTint; public HashSet<string> Alone = new(); // programs that never have more than one window
+    public float DockSize = 48, DockGap = .28f, DockMag = 78, DockEdge = 5, DockRound = .36f; public bool Magnify = true, DockHide, Genie = true, Jump = true, Dots = true, Labels = true, ShowTrash = true, ShowApps = true, Badges = true, Tiles; public int Side; public uint DockTint; public HashSet<string> Alone = new(); // programs that never have more than one window
     // bar
-    public float BarSize = 30; public int BarBack = 1; public bool BarHide, Titles = true, AllTray, Lang = true, Search = true, Center = true, Weekday = true, Date = true, H24, Seconds;
+    public float BarSize = 30; public int BarBack = 1; public bool BarHide, Titles = true, Privacy = true, AllTray, Lang = true, Search = true, Center = true, Weekday = true, Date = true, H24, Seconds;
     // control center
     public bool Media = true, Focus = true, DarkMode = true, Display = true, Sound = true, Speakers = true, Mic = true, Screenshot = true, Recording = true;
     // island: 0 an island, 1 a notch that hangs from the edge, 2 none. Buddy = the little figure of the skin
@@ -180,7 +180,7 @@ static class Shell
         Look.Glide(); mons = N.Monitors(); _ = new Genie(new RECT { L = mons.Min(m => m.R.L), T = mons.Min(m => m.R.T), R = mons.Max(m => m.R.R), B = mons.Max(m => m.R.B) }); // before the dock, so it is drawn before it
         Build(); foreach (var m in mons) _ = new Lights(m); Lids.Start(); Board.Load(); Board.Build(); if (Set.I.Stage) Stage.Start(); hook = (_, _, h, _, _, _, _) => App.Post(() => Focus(h)); // only noted here: Windows also calls this in the middle of something else
         N.SetWinEventHook(3, 3, 0, hook, 0, 0, 2); Focus(N.GetForegroundWindow()); if (!App.Trial) Tray.Start();
-        HotKeys.Update(); MacLook.Corners.Update(); App.Every("tick", 400, Tick); App.Every("search", 100, () => { if (!gaming && (!Playing || ++slow % 5 == 0)) Desk.Search(); }); App.After("genie", 2500, Genie.Practice); App.After("apps", 8000, Catalog.Load); if (Set.I.Display) App.After("lamps", 5000, Lamp.Find);
+        HotKeys.Update(); MacLook.Corners.Update(); MacLook.Badges.Start(); Notes.Listen(); App.Every("tick", 400, Tick); App.Every("search", 100, () => { if (!gaming && (!Playing || ++slow % 5 == 0)) Desk.Search(); }); App.After("genie", 2500, Genie.Practice); App.After("apps", 8000, Catalog.Load); if (Set.I.Display) App.After("lamps", 5000, Lamp.Find);
     }
     /// Makes the dock and the bars; also after the settings moved them to another place.
     public static void Build()
@@ -243,7 +243,7 @@ static class Shell
     {
         Taskbar.Keep(); if (N.GetForegroundWindow() is var h && h != seen) Focus(h); Fullscreen(); bool turn = ++tick % 5 == 0;
         if (turn && !taken && !Playing) { var now0 = N.Monitors(); if (!now0.Select(m => (m.R, m.Z)).SequenceEqual(screens)) { if (Screens(now0) is var seen0 && seen0 == other) App.Restart("other screens: " + seen0); other = seen0; return; } other = null; } // a screen was added, removed or resized, and not just for a moment, as when a game starts
-        if (gaming && tick % 3 != 0) return; if (App.Moving && Environment.TickCount64 - calm < 1500) { if (turn) tick--; return; } calm = Environment.TickCount64; foreach (var b in Bars) if (b.Visible) b.Tick(); Board.Tick(); if (gaming) { Desk.Cover(); return; } Island.Tick(); Lights.Aim(); if (!turn) return; // during a game the other screens go on, only slower
+        if (gaming && tick % 3 != 0) return; if (App.Moving && Environment.TickCount64 - calm < 1500) { if (turn) tick--; return; } calm = Environment.TickCount64; foreach (var b in Bars) if (b.Visible) b.Tick(); Board.Tick(); if (gaming) { Desk.Cover(); return; } Island.Tick(); Lights.Aim(); if (!turn) return; Ears.Look(); // during a game the other screens go on, only slower
         Dock.Refresh(); Genie.Tidy(); bool dark = Hw.Dark; if (Set.I.AutoDark) { if (dark != Night) Hw.Dark = dark = Night; } if (dark != Look.Dark) { Look.Dark = dark; Set.Changed(); }
         if (App.Trial || taken) return; var off = N.Monitors().Where(m => !m.Work.Equals(Area(m))).ToList(); if (off.Count == 0) { tries = 0; wait = 0; return; }
         // Another program may keep a strip for itself, so the space never becomes what we want. Asking for it again every two seconds would make everything jump for ever, so each time it waits twice as long.

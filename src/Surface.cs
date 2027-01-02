@@ -118,7 +118,7 @@ abstract unsafe partial class Surface
         if (drawing || Gone) return; drawing = true;
         try
         {
-            long now = Stopwatch.GetTimestamp(); Dt = Busy ? Math.Clamp((now - last) / (float)Stopwatch.Frequency, .0005f, .034f) : .004f; last = now; Dirty = Behind = Busy = false;
+            long now = Stopwatch.GetTimestamp(); Dt = Busy || Calm ? Math.Clamp((now - last) / (float)Stopwatch.Frequency, .0005f, .034f) : .004f; last = now; Dirty = Behind = Busy = false;
             if (Live) Scene.Update(this); if (Pace.On) Pace.Lap("glass of " + GetType().Name); Before(); G.Begin(this); Draw(); if (Pace.On) Pace.Lap("draw " + GetType().Name); G.End(); if (Pace.On) Pace.Lap("finish " + GetType().Name); chain?.Present(0, PresentFlags.None).CheckError(); if (Pace.On) Pace.Lap("show " + GetType().Name);
         }
         catch (Exception e) { App.Log(e); if (G.Dev.DeviceRemovedReason is { Failure: true } r) App.Restart($"the graphics card was lost, {r.Code:X8}", true); }
@@ -139,7 +139,9 @@ abstract unsafe partial class Surface
     /// True when the button was pressed and let go inside the box.
     internal protected bool Click(string id, float x, float y, float w, float h) { bool o = Over(x, y, w, h); if (Down && o) Active = id; return Up && o && Active == id; }
     /// While the button is held on it: true, with where the mouse is.
-    protected bool Drag(string id, float x, float y, float w, float h) { if (Down && Over(x, y, w, h)) Active = id; return Active == id && (Held || Up); }
+    internal protected bool Drag(string id, float x, float y, float w, float h) { if (Down && Over(x, y, w, h)) Active = id; return Active == id && (Held || Up); }
+    /// For the faces of the widgets, which are drawn by someone else: the time since the last picture, the mouse, and whether the button was let go just now.
+    internal float Step => Dt; internal float MouseX => MX; internal float MouseY => MY; internal bool Let => Up; internal bool Is(string id) => Active == id; internal void Put(string id, float x) => springs[id] = new Spring { X = x };
     protected float DragX => MX - downX; protected float DragY => MY - downY;
 
     static IntPtr Route(IntPtr h, uint m, IntPtr w, IntPtr l) { try { if (map.TryGetValue(h, out var s) && s.Message(m, w, l) is { } r) return r; } catch (Exception e) { App.Log(e); } return N.DefWindowProcW(h, m, w, l); }

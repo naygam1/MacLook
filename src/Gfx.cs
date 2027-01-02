@@ -254,6 +254,28 @@ static unsafe class G
         if (down != null) Flat().FillGeometry(g, Br(c)); else Flat().DrawGeometry(g, Br(c), thick, soft);
     }
 
+    /// Text that runs around a point, r away from it; turn = where its middle is, 0 = at the top. low = it stands on its head there, so that it can be read from below.
+    public static void Arch(string s, float x, float y, float r, float turn, float size, Color4 c, int weight, bool low)
+    {
+        if (s.Length > 26) s = s[..25].TrimEnd() + "…"; float gap = size * .10f, all = s.Sum(ch => Wide(ch == ' ' ? "i" : ch.ToString(), size, weight) + gap); var d = Flat(); float at = -all / 2; foreach (var ch in s) { float w = Wide(ch == ' ' ? "i" : ch.ToString(), size, weight) + gap, a = turn + (low ? -1 : 1) * (at + w / 2) / r; at += w; if (ch == ' ') continue; float px = x + r * MathF.Sin(a), py = y - r * MathF.Cos(a); d.Transform = Matrix3x2.CreateRotation(low ? a + MathF.PI : a, new Vector2(px, py)) * How; Text(ch.ToString(), px, py, size, c, weight, 0); } d.Transform = How;
+    }
+    /// Until Unmask everything flat is only seen inside this box with round corners.
+    public static void Mask(float x, float y, float w, float h, float r) { var d = Flat(); mask?.Dispose(); mask = f2.CreateRoundedRectangleGeometry(RR(x, y, w, h, r)); d.PushLayer(new LayerParameters1 { ContentBounds = new Vortice.RawRectF(x, y, x + w, y + h), GeometricMask = mask, MaskAntialiasMode = AntialiasMode.PerPrimitive, MaskTransform = Matrix3x2.Identity, Opacity = 1 }, null); }
+    public static void Unmask() => D.PopLayer(); static ID2D1Geometry mask;
+    /// A filled shape whose colour changes between two heights.
+    public static void Flood(ReadOnlySpan<Vector2> p, Color4 top, Color4 low, float y0, float y1)
+    {
+        using var g = f2.CreatePathGeometry(); using (var s = g.Open()) { s.BeginFigure(p[0], FigureBegin.Filled); foreach (var q in p[1..]) s.AddLine(q); s.EndFigure(FigureEnd.Closed); s.Close(); } var d = Flat(); using var stops = d.CreateGradientStopCollection([new GradientStop(0, top), new GradientStop(1, low)]); using var b = d.CreateLinearGradientBrush(new LinearGradientBrushProperties(new(0, y0), new(0, y1)), stops); b.Opacity = Alpha; d.FillGeometry(g, b);
+    }
+    static IDWriteTextFormat serif; static string serifOf = "";
+    /// Large numbers of glass: the desktop shines through them, blurred and brighter, with light on their upper edges. behind = there is a picture of the desktop for this window.
+    public static void GlassText(string s, float x, float y, float size, bool behind)
+    {
+        if (serif == null) { using var all = dw.GetSystemFontCollection(false); serifOf = new[] { "Sitka Display", "Sitka Banner", "Cambria", "Georgia" }.FirstOrDefault(n => all.FindFamilyName(n, out _)) ?? "Times New Roman"; serif = dw.CreateTextFormat(serifOf, null, FontWeight.SemiBold, FontStyle.Normal, FontStretch.Normal, size, "en-us"); serif.WordWrapping = WordWrapping.NoWrap; }
+        using var l = dw.CreateTextLayout(s, serif, 4000, 400); using (var even = dw.CreateTypography()) { even.AddFontFeature(new FontFeature { NameTag = FontFeatureTag.LiningFigures, Parameter = 1 }); l.SetTypography(even, new TextRange(0, (uint)s.Length)); } var m = l.Metrics; /* all numbers of the same height */ var at = new Vector2(x - m.Width / 2, y - m.Height / 2); var d = Flat(); void Once(ID2D1Brush b, float dx, float dy) => d.DrawTextLayout(at + new Vector2(dx, dy), l, b, DrawTextOptions.None); Once(Br(Look.Gray(0, .20f)), 0, 2.2f); Once(Br(Look.Gray(0, .10f)), 0, 4.5f); Once(Br(Look.Gray(1, .75f)), -.5f, -.9f);
+        if (behind && cur.Scene?.Soft != null) { using var surf = cur.Scene.Soft.T.QueryInterface<IDXGISurface>(); using var bmp = d.CreateBitmapFromDxgiSurface(surf, new BitmapProperties1(new PixelFormat(Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Ignore), 96, 96, BitmapOptions.None)); using var b = d.CreateBitmapBrush(bmp); b.Transform = Matrix3x2.CreateScale((cur.PW + 2f * cur.Mg) / cur.Scene.Soft.W / unit, (cur.PH + 2f * cur.Mg) / cur.Scene.Soft.H / unit) * Matrix3x2.CreateTranslation(-cur.Mg / unit, -cur.Mg / unit); b.Opacity = Alpha; Once(b, 0, 0); }
+        using var stops = d.CreateGradientStopCollection([new GradientStop(0, Look.Gray(1, .90f)), new GradientStop(.5f, Look.Gray(1, .52f)), new GradientStop(1, Look.Gray(1, .34f))]); using var g = d.CreateLinearGradientBrush(new LinearGradientBrushProperties(new(x - m.Width / 2, y - size * .42f), new(x + m.Width / 2, y + size * .42f)), stops); g.Opacity = Alpha; Once(g, 0, 0);
+    }
     /// A filled shape with these corners.
     public static void Shape(ReadOnlySpan<Vector2> p, Color4 c) { using var g = f2.CreatePathGeometry(); using (var s = g.Open()) { s.BeginFigure(p[0], FigureBegin.Filled); foreach (var q in p[1..]) s.AddLine(q); s.EndFigure(FigureEnd.Closed); s.Close(); } Flat().FillGeometry(g, Br(c)); }
 

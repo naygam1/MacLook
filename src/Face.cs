@@ -10,7 +10,7 @@ readonly record struct Pen(float V)
 }
 
 /// Draws the widgets. s = the window it is drawn in; live = false: a preview, which shows examples and does not react.
-static class Face
+static partial class Face
 {
     public const float R = 25; public static readonly (float w, float h)[] Sizes = [(164, 164), (344, 164), (344, 344)]; public static readonly string[] Names = ["Small", "Medium", "Large"];
     static readonly CultureInfo en = CultureInfo.InvariantCulture; static readonly Color4 red = Look.C(0xFF453A), orange = Look.C(0xFF9F0A), green = Look.C(0x30D158), blue = Look.C(0x0A84FF), cyan = Look.C(0x64D2FF), yellow = Look.C(0xFFD60A), purple = Look.C(0xBF5AF2);
@@ -23,14 +23,16 @@ static class Face
         return (solid, day ? grey ? (Look.C(0x6D8299), Look.C(0x94A6B5)) : (Look.C(0x2C7BD6), Look.C(0x78BDF2)) : grey ? (Look.C(0x1D2632), Look.C(0x3A4757)) : (Look.C(0x070E2B), Look.C(0x2E3E78)), 1);
     }
 
+    /// The card of the player when it takes the colours of the cover.
     public static void Draw(Surface s, Placed p, Pen k, float x, float y, bool live, Album pics = null)
     {
         var (w, h) = Sizes[p.Size];
         switch (p.Kind)
         {
-            case "clock": Clock(p, k, x, y, live); break; case "world": World(p, k, x, y); break; case "calendar": Calendar(p, k, x, y); break; case "weather": Sky(s, p, k, x, y, w, live); break; case "music": Music(s, p, k, x, y, live); break;
+            case "clock": Clock(p, k, x, y, live); break; case "world": World(p, k, x, y); break; case "calendar": Calendar(p, k, x, y); break; case "weather": Sky(s, p, k, x, y, w, live); break; case "music": Music(s, p, k, x, y, w, h, live); break;
             case "reminders": Todos(s, p, k, x, y, w, h, live); break; case "system": Load(s, p, k, x, y, live); break; case "photos": Photos(s, p, k, x, y, w, h, live, pics); break; case "battery": Power(k, x, y); break;
             case "notes": Note(s, p, k, x, y, w, h, live); break; case "timer": Timer(s, p, k, x, y, live); break; case "screentime": Spend(p, k, x, y, live); break; case "network": Traffic(s, p, k, x, y, w, live); break; case "storage": Drives(p, k, x, y, live); break;
+            case "record": Deck(s, p, k, x, y, w, live); break; case "memory": Water(s, p, k, x, y, w, h, live); break; case "year": Year(p, k, x, y, w); break; case "glassclock": Big(s, p, k, x, y, w, h, live); break; case "countdown": Count(s, p, k, x, y, w, h, live, pics); break;
         }
     }
     /// What a widget says that first needs something from him.
@@ -111,16 +113,6 @@ static class Face
         else if (code is 71 or 73 or 75 or 77 or 85 or 86) { G.Dot(x - s * .22f, b + s * .05f, s * .055f, cyan); G.Dot(x, b + s * .14f, s * .055f, cyan); G.Dot(x + s * .22f, b + s * .05f, s * .055f, cyan); G.Dot(x - s * .12f, b + s * .24f, s * .045f, cyan); G.Dot(x + s * .13f, b + s * .24f, s * .045f, cyan); }
         else if (code >= 95) { Put([new(.07f, -.16f), new(-.13f, .13f), new(-.005f, .13f), new(-.05f, .34f), new(.16f, .04f), new(.03f, .04f)], x, b, s, yellow); G.Line(x - s * .25f, b, x - s * .31f, b + s * .17f, cyan, th, true); G.Line(x + s * .29f, b, x + s * .23f, b + s * .17f, cyan, th, true); }
         else { bool light = code is 51 or 53 or 55 or 56 or 80; int n = code is 65 or 82 ? 4 : 3; for (int i = 0; i < n; i++) { float dx = x + s * (.05f + (i - (n - 1) / 2f) * (n == 4 ? .17f : .21f)), l = light ? .10f : .19f; G.Line(dx, b + s * (i % 2 * .04f), dx - s * l * .35f, b + s * (l + i % 2 * .04f), cyan, th, true); } }
-    }
-
-    // ---- music ----
-    static void Music(Surface s, Placed p, Pen k, float x, float y, bool live)
-    {
-        bool any = live ? Player.Any : true, on = live && Player.On; string title = live ? any ? Player.Title : "Not Playing" : "Song Title", by = live ? Player.By : "Artist"; float a = p.Size == 0 ? 74 : 132, ax = x + 16, ay = y + 16;
-        void Bare() { if (any) { G.Fall(ax, ay, a, a, a * .14f, Look.C(0xFF5E7E), Look.C(0xB03BE8)); G.Sym("music_note_2", ax + a / 2, ay + a / 2, a * .5f, Look.Gray(1)); } else { G.Box(ax, ay, a, a, a * .14f, k.Fill()); G.Sym("music_note", ax + a / 2, ay + a / 2, a * .42f, k.Soft); } } if (live) s.Cover(ax, ay, a, p.Size == 0 ? .16f : .11f, true, Bare); else Bare();
-        void Key(string id, string icon, float cx, float cy, float size, float r, Action act, bool plate, bool can) { can = can || !live; bool over = live && can && s.Over(cx - r, cy - r, 2 * r, 2 * r); if (live && s.Click(id, cx - r, cy - r, 2 * r, 2 * r) && can) act(); if (plate || over) G.Dot(cx, cy, r, k.Fill(over ? 1.6f : 1)); s.Sym(id + "s", icon, cx, cy, size, can ? k.Ink : k.Soft.At(.35f)); } string play = on ? "pause_fill" : "play_fill";
-        if (p.Size == 0) { if (any) Key("play", play, x + 130, y + 34, 16, 18, Player.Toggle, true, Player.Can); s.Text("title", title, x + 16, y + 112, 13.5f, any ? k.Ink : k.Soft, 600, -1, 134); s.Text("by", by, x + 16, y + 131, 12.5f, k.Soft, 500, -1, 134); return; }
-        float mx = x + 166, mw = 344 - 166 - 16; s.Text("title", title, mx, y + 40, 15, any ? k.Ink : k.Soft, 600, -1, mw); s.Text("by", by, mx, y + 61, 13, k.Soft, 500, -1, mw); float c = mx + mw / 2 - 2, by0 = y + 116; Key("back", live && Player.Left == 2 ? "gobackward_10" : "backward_fill", c - 52, by0, 20, 21, Player.Previous, false, Player.Left > 0); Key("play", play, c, by0, 27, 24, Player.Toggle, false, Player.Can); Key("next", live && Player.Right == 2 ? "goforward_10" : "forward_fill", c + 52, by0, 20, 21, Player.Next, false, Player.Right > 0);
     }
 
     // ---- reminders ----
@@ -216,6 +208,7 @@ static class Face
     static void Photos(Surface s, Placed p, Pen k, float x, float y, float w, float h, bool live, Album a)
     {
         if (!live) { example ??= new Album(Path.Combine(AppContext.BaseDirectory, "assets", "Sample.jpg"), () => Board.Touch("photos")); if (example.Pic != null) G.Photo(example.Pic, x, y, w, h, R); return; } if (p.Arg == "") { if (Empty(s, k, x, y, w, h, "photo_fill", "Photos", "Choose Photos", live)) Board.PickPhotos(p); return; }
-        if (a?.Pic == null) { G.Text(a?.Lost == true ? "The picture is gone" : "", x + w / 2, y + h / 2, 12.5f, k.Soft, 500, 0, w - 20); return; } float t = s.Ease("pic" + a.Turn, 1, .7f, from: a.Old == null ? 1 : 0); if (a.Old != null && t < 1) G.Photo(a.Old, x, y, w, h, R); G.Photo(a.Pic, x, y, w, h, R, t); G.Ring(x, y, w, h, R, Look.Gray(1, .22f), 1); if (live && s.Click("photo", x, y, w, h)) a.Next();
+        if (a?.Pic == null) { G.Text(a?.Lost == true ? "The picture is gone" : "", x + w / 2, y + h / 2, 12.5f, k.Soft, 500, 0, w - 20); return; } if (a.Count > 1 && w == h) for (int i = Math.Min(a.Count - 1, 2); i > 0; i--) { float open = s.Ease("peek", s.Over(x, y, w, h) ? 1 : 0, .3f, .8f), turn = (.055f + .025f * open) * i, sz = w * (1 - .05f * i); if (a.Card(a.Now + i) is not { } q) continue; Span<Vector2> c = stackalloc Vector2[4]; Corners(c, x + w / 2 + (6 + 3 * open) * i, y + h / 2 + 1.5f * i, sz / 2, sz / 2, sz, sz, turn); float pw = Math.Min(1, q.H / (float)q.W), ph = Math.Min(1, q.W / (float)q.H); G.Pane(q.S, c, sz, sz, R, 1, .28f, 1, new(.5f - pw / 2, .5f - ph / 2, .5f + pw / 2, .5f + ph / 2)); } // the next ones look out from under it
+        float t = s.Ease("pic" + a.Turn, 1, .7f, from: a.Old == null ? 1 : 0); if (a.Old != null && t < 1) G.Photo(a.Old, x, y, w, h, R); G.Photo(a.Pic, x, y, w, h, R, t); G.Ring(x, y, w, h, R, Look.Gray(1, .22f), 1); if (live && s.Click("photo", x, y, w, h) && a.Count > 1) { if (Board.Shown.FirstOrDefault(o => o.P == p) is { } me && !Board.Editing) App.Post(() => new Fan(me).Open()); else a.Next(); }
     }
 }

@@ -26,7 +26,7 @@ abstract partial class Surface
     }
     readonly Dictionary<string, (string now, string was)> shown = new();
     /// What was shown before in this place, and how far the change has come, from 0 to 1.
-    (string was, float t) Change(string id, string now, float time)
+    internal (string was, float t) Change(string id, string now, float time)
     {
         ref var f = ref CollectionsMarshal.GetValueRefOrAddDefault(shown, id, out bool had); if (!had) f = (now, null); else if (f.now != now) { f = (now, f.now); Kick("to " + id, 0); }
         float t = Math.Clamp(Ease("to " + id, 1, time), 0, 1); if (t >= 1) f.was = null; return (f.was, t);

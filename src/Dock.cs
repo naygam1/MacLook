@@ -4,7 +4,8 @@ namespace MacLook;
 sealed class Item
 {
     public string Name = "", Id = "", Exe = "", Launch = ""; public bool Pin, Line, Leaving; public List<Win> Wins = new(); public Art Art; public Action Click; public Func<List<MI>> Menu;
-    public Spring Grow, Shift, Press, Lit; public float Rest, Mid, Size; public float Jump; public int Jumps; public long Waiting, Asked;
+    /// A minimized window that lies beside the trash. Say = the number on the icon.
+    public IntPtr Tile; public int Say; public Spring Grow, Shift, Press, Lit, Badge; public float Rest, Mid, Size; public float Jump; public int Jumps; public long Waiting, Asked;
 }
 
 /// The dock.
@@ -63,11 +64,20 @@ sealed class Dock : Surface
         {
             if (a.Launch == SettingsApp && SettingsWindow.Open is { } s) a.Wins.Add(new Win(s.In, null, "", "System Settings")); a.Art ??= Picture(a); a.Leaving = !a.Pin && a.Wins.Count == 0; if (a.Wins.Count > 0) a.Waiting = 0; var it = a; a.Click ??= () => Clicked(it); a.Menu ??= () => Options(it);
         }
-        trash = N.TrashFull(); bin.Art = Art.Get(256, Asset(trash ? "TrashFull" : "Trash")); Order(); Dirty = true; Stage.Sync();
+        MacLook.Badges.Again(); Tidy(); trash = N.TrashFull(); bin.Art = Art.Get(256, Asset(trash ? "TrashFull" : "Trash")); Order(); Dirty = true; Stage.Sync();
     }
+    static readonly List<Item> tiles = new();
+    /// A minimized window gets a place of its own, if he wants that and there is a picture of it.
+    static void Tidy()
+    {
+        foreach (var t in tiles) t.Leaving = !Set.I.Tiles || !Genie.Lies(t.Tile); if (!Set.I.Tiles) return; foreach (var h in Genie.Lying) if (!tiles.Any(t => t.Tile == h)) Add(h);
+    }
+    static void Add(IntPtr h) { var i = new Item { Tile = h, Name = N.Text(h) }; i.Click = () => Raise(h); i.Menu = () => [new("Open", i.Click), null, new("Close", () => N.PostMessageW(h, 0x10, 0, 0))]; tiles.Add(i); }
+    /// Makes room for a window that is about to fly into the dock.
+    public void Expect(IntPtr h) { if (!Set.I.Tiles || h == SettingsWindow.Open?.In || h == -1) return; if (tiles.Find(t => t.Tile == h) is { } old) old.Leaving = false; else Add(h); Order(); Dirty = true; }
     void Order()
     {
-        var pins = apps.Where(a => a.Pin).ToList(); var more = apps.Where(a => !a.Pin).ToList(); row = pins.Take(1).ToList(); if (Set.I.ShowApps) row.Add(pad); row.AddRange(pins.Skip(1)); row.Add(line); row.AddRange(more); if (Set.I.ShowTrash) { row.Add(line2); row.Add(bin); }
+        var pins = apps.Where(a => a.Pin).ToList(); var more = apps.Where(a => !a.Pin).ToList(); row = pins.Take(1).ToList(); if (Set.I.ShowApps) row.Add(pad); row.AddRange(pins.Skip(1)); row.Add(line); row.AddRange(more); if (Set.I.ShowTrash || tiles.Count > 0) row.Add(line2); row.AddRange(tiles); if (Set.I.ShowTrash) row.Add(bin);
     }
 
     // ---- place on the screen ----
@@ -81,7 +91,7 @@ sealed class Dock : Surface
     /// Where the icon of a window is on the screen.
     public RECT? Slot(IntPtr h)
     {
-        var i = row.FirstOrDefault(i => i.Wins.Any(w => w.H == h)); if (i == null) return null; var (x, y) = Spot(i.Mid, low, i.Size, i.Size); return new RECT { L = SX(x), T = SY(y), R = SX(x + i.Size), B = SY(y + i.Size) };
+        var i = row.FirstOrDefault(i => i.Tile == h && h != 0) ?? row.FirstOrDefault(i => i.Wins.Any(w => w.H == h)); if (i == null) return null; var (x, y) = Spot(i.Mid, low, i.Size, i.Size); return new RECT { L = SX(x), T = SY(y), R = SX(x + i.Size), B = SY(y + i.Size) };
     }
 
     protected override IntPtr? Message(uint m, IntPtr w, IntPtr l)
@@ -107,7 +117,7 @@ sealed class Dock : Surface
     protected override void Draw()
     {
         var o = Set.I; bool inside = MX > -9000 || dragging || Menu.Owner == this; if (MX > -9000) at = Upright ? MY : MX; float cross = side == 0 ? H - MY : side == 1 ? MX : W - MX; float len = Upright ? H : W;
-        line.Leaving = !apps.Any(a => !a.Pin && !a.Leaving); foreach (var i in row) if (i.Grow.To(i.Leaving ? 0 : 1, Dt, .42f, .82f)) Busy = true; if (apps.RemoveAll(a => a.Leaving && a.Grow.X < .01f) > 0) Order();
+        line.Leaving = !apps.Any(a => !a.Pin && !a.Leaving); foreach (var i in row) if (i.Grow.To(i.Leaving ? 0 : 1, Dt, .42f, .82f)) Busy = true; if (apps.RemoveAll(a => a.Leaving && a.Grow.X < .01f) + tiles.RemoveAll(a => a.Leaving && a.Grow.X < .01f) > 0) Order();
 
         // sizes; a dock that would be too long for the screen is made smaller as a whole
         tile = o.DockSize; float cells = row.Sum(i => (i.Line ? o.DockGap * 1.7f : 1 + o.DockGap) * i.Grow.X) - o.DockGap + .62f, fit = Math.Min(1, (len - 24) / (cells * tile)); tile *= fit; float gap = tile * o.DockGap, off = o.DockEdge; edge = tile * .31f; thick = tile + 2 * edge; total = cells * tile; x0 = (len - total) / 2; Rests(gap);
@@ -120,7 +130,7 @@ sealed class Dock : Surface
         if (grab != null && Held)
         {
             if (grab.Line) { float move = side == 0 ? -DragY : side == 1 ? DragX : -DragX; float s = Math.Clamp(grabSize + move * .7f, 28, 80); if (s != o.DockSize) { o.DockSize = s; o.DockMag = Math.Max(o.DockMag, s * 1.15f); Set.Changed(true); } }
-            else if (!dragging && grab != pad && grab != bin && Math.Max(Math.Abs(DragX), Math.Abs(DragY)) > 7) dragging = true;
+            else if (!dragging && grab != pad && grab != bin && grab.Tile == 0 && Math.Max(Math.Abs(DragX), Math.Abs(DragY)) > 7) dragging = true;
         }
         bool outside = dragging && cross > off + thick * 2.1f; if (dragging) Reorder(gap, outside);
         if (Up && grab != null) { var g = grab; grab = null; Mission.Leave(); if (dragging) Drop(g, outside); else if (over == g && !g.Line) App.Post(g.Click); }
@@ -134,7 +144,7 @@ sealed class Dock : Surface
         foreach (var i in row)
         {
             if (i.Line) { if (i.Grow.X < .05f) continue; float h = thick * .66f; var (lx, ly) = Spot(i.Mid, off + (thick - h) / 2 + down, Upright ? h : 1, Upright ? 1 : h); G.Box(lx, ly, Upright ? h : 1, Upright ? 1 : h, 0, pen.At(.30f * i.Grow.X)); continue; }
-            if (i.Lit.To(i.Wins.Count > 0 && o.Dots && !i.Leaving ? 1 : 0, Dt, .3f)) Busy = true; if (i.Lit.X > .01f) { var (dx, dy) = Spot(i.Mid, off + edge * .47f + down, 0, 0); G.Dot(dx, dy, Math.Clamp(tile * .045f, 1.6f, 2.6f), pen.At(pen.A * i.Lit.X)); }
+            if (i.Tile == 0 && i.Lit.To(i.Wins.Count > 0 && o.Dots && !i.Leaving ? 1 : 0, Dt, .3f)) Busy = true; if (i.Lit.X > .01f) { var (dx, dy) = Spot(i.Mid, off + edge * .47f + down, 0, 0); G.Dot(dx, dy, Math.Clamp(tile * .045f, 1.6f, 2.6f), pen.At(pen.A * i.Lit.X)); }
         }
 
         G.Clip(new(gx, gy, gw, gh)); Genie.Paint(true); G.Clip(null);
@@ -145,7 +155,10 @@ sealed class Dock : Surface
             if (i.Line || (dragging && i == grab)) continue; if (i.Press.To(grab == i && over == i ? 1 : 0, Dt, .14f)) Busy = true; float s = i.Size * (.25f + .75f * i.Grow.X), up = 0;
             if (i.Jumps > 0 || i.Waiting > now) { Busy = true; i.Jump += Dt / .60f; if (i.Jump >= 1) { i.Jump = 0; if (i.Jumps > 0) i.Jumps--; } up = 4 * i.Jump * (1 - i.Jump) * tile * .62f; }
             var (px, py) = Spot(i.Mid, bottom + up, s, s); float rest = 1 - Math.Clamp(amp * 6, 0, 1); if (rest > 0 && up == 0) { float w = MathF.Round(s * Z) / Z, d = (s - w) / 2; (px, py, s) = (px + (MathF.Round((px + d) * Z) / Z - px) * rest, py + (MathF.Round((py + d) * Z) / Z - py) * rest, s + (w - s) * rest); } // at rest every icon lies exactly on the pixels
-            G.Icon(i.Art, px, py, s, o.IconRound, Set.Of(i.Name), i.Press.X, Math.Clamp(i.Grow.X * 1.4f - .3f, 0, 1), free: true);
+            float see = Math.Clamp(i.Grow.X * 1.4f - .3f, 0, 1); if (i.Tile != 0) { Small(i, px, py, s, see); continue; }
+            G.Icon(i.Art, px, py, s, o.IconRound, Set.Of(i.Name), i.Press.X, see, free: true); int say = MacLook.Badges.Of(i); if (say != 0) i.Say = say; if (i.Badge.To(say != 0 ? 1 : 0, Dt, .36f, .62f)) Busy = true; if (i.Badge.X < .02f || i.Say == 0) continue;
+            string num = i.Say < 0 ? "" : i.Say > 99 ? "99+" : i.Say.ToString(); float br = i.Say < 0 ? Math.Max(5, s * .13f) : Math.Max(7.5f, s * .195f), fs = br * 1.28f, bw = Math.Max(2 * br, num == "" ? 0 : G.Wide(num, fs, 700) + br * .95f), bx = px + s - br * .62f, by = py + br * .62f, bz = i.Badge.X; // like a seal on the corner
+            G.Box(bx - bw / 2 * bz - .5f, by - br * bz + .5f, bw * bz + 1, 2 * br * bz + 1, br * bz + .5f, Look.Gray(0, .22f * see)); G.Box(bx - bw / 2 * bz, by - br * bz, bw * bz, 2 * br * bz, br * bz, Look.C(0xFF3B30, see)); if (num != "" && bz > .5f) G.Text(num, bx, by - .3f, fs * bz, Look.Gray(1, see), 700, 0);
         }
         if (dragging) { float s = Ease("lift", tile * 1.12f, .2f, from: tile); G.Icon(grab.Art, Math.Clamp(MX - s / 2, 0, W - s), Math.Clamp(MY - s / 2, 0, H - s), s, o.IconRound, Set.Of(grab.Name), 0, outside ? .55f : 1, free: true); if (outside) Label("Remove", MX, Math.Max(20, MY - s / 2 - 22), 1); }
 
@@ -155,6 +168,12 @@ sealed class Dock : Surface
         // the part that takes the mouse: only the dock, plus the larger icons while they are larger
         float near = 0, far = off + thick + down; if (amp > .01f || dragging) far = Math.Max(far, bottom + tile * (1 + k) + 4); if (o.DockHide && gone > .5f) { a0 = 0; a1 = len; far = 2; }
         var (zx, zy) = Spot((a0 + a1) / 2, near, Upright ? far : a1 - a0, Upright ? a1 - a0 : far); if (!Held) Zone(zx, zy, zx + (Upright ? far : a1 - a0), zy + (Upright ? a1 - a0 : far));
+    }
+    /// A minimized window as a small picture, with the icon of its app in the corner.
+    void Small(Item i, float x, float y, float s, float see)
+    {
+        if (Genie.Picture(i.Tile) is not { } t || Genie.Flies(i.Tile)) return; float k = Math.Min(s / t.W, s / t.H), w = t.W * k, h = t.H * k, l = x + (s - w) / 2, o = y + s - h - (s - h) * .35f; G.Pane(t.S, [new(l, o), new(l + w, o), new(l + w, o + h), new(l, o + h)], w, h, Math.Min(5, s * .09f), see, .34f, 1 - .35f * i.Press.X, null, null, 0, 12, 3);
+        var app = apps.FirstOrDefault(a => a.Wins.Any(q => q.H == i.Tile)); if (app?.Art != null) G.Icon(app.Art, x + s * .60f, y + s * .60f, s * .42f, Set.I.IconRound, Set.Of(app.Name), i.Press.X, see, free: true);
     }
     void Label(string s, float x, float y, float alpha)
     {
@@ -207,9 +226,9 @@ sealed class Dock : Surface
 static class Files
 {
     /// Lets him choose a picture. In its own thread, so the dock keeps moving meanwhile.
-    public static void Pick(Action<string> then)
+    public static void Pick(Action<string> then, Action after = null)
     {
-        var t = new Thread(() => { using var d = new System.Windows.Forms.OpenFileDialog { Title = "Choose a picture", Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.ico;*.gif" }; if (d.ShowDialog() == System.Windows.Forms.DialogResult.OK) App.Post(() => then(d.FileName)); }); t.SetApartmentState(ApartmentState.STA); t.Start();
+        var t = new Thread(() => { using var d = new System.Windows.Forms.OpenFileDialog { Title = "Choose a picture", Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.ico;*.gif" }; if (d.ShowDialog() == System.Windows.Forms.DialogResult.OK) App.Post(() => then(d.FileName)); if (after != null) App.Post(after); }); t.SetApartmentState(ApartmentState.STA); t.Start();
     }
     /// The same for several pictures at once.
     public static void PickMany(Action<string[]> then)

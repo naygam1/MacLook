@@ -19,7 +19,7 @@ sealed class Genie : Surface
     /// l = the window, and four short numbers for the place it flies to or comes from. True = answered.
     public static bool Ask(IntPtr l)
     {
-        var h = Marshal.ReadIntPtr(l); if (Games.Is(h)) return false; if (Shell.Dock.Slot(h) is not { } to) return false; all.TryGetValue(h, out var f);
+        var h = Marshal.ReadIntPtr(l); if (Games.Is(h)) return false; if (N.IsIconic(h) && Set.I.Genie && Desk.Has(h)) Shell.Dock.Expect(h); if (Shell.Dock.Slot(h) is not { } to) return false; all.TryGetValue(h, out var f);
         if (N.IsIconic(h) && Down(h, to)) { var r = all[h].R; to = new RECT { L = r.L, T = -30000, R = r.R, B = r.H - 30000 }; } // so far away that it is gone at once
         else if (f?.Landed > 0) to = f.R; else Forget(h);
         Marshal.Copy(new[] { (short)to.L, (short)to.T, (short)to.R, (short)to.B }, 0, l + 8, 4); return true;
@@ -62,6 +62,10 @@ sealed class Genie : Surface
     static void Forget(IntPtr h) { if (!all.Remove(h, out var f)) return; f.Pic.Dispose(); f.Sky?.Dispose(); if (f.Landed != 0 && !f.Ours) N.Still(h, false); }
     /// Drops the pictures of windows that came back in another way, or are closed.
     public static void Tidy() { foreach (var f in all.Values.Where(f => f.Way == 0 && (f.Ours ? SettingsWindow.Open == null : !N.IsIconic(f.H))).ToList()) Forget(f.H); }
+
+    /// Windows that lie in the dock and of which there is a picture.
+    public static IEnumerable<IntPtr> Lying => all.Values.Where(f => !f.Ours && f.Way >= 0 && f.Landed == 0).Select(f => f.H); public static bool Lies(IntPtr h) => all.TryGetValue(h, out var f) && f.Landed == 0 && N.IsWindow(h); public static bool Flies(IntPtr h) => all.TryGetValue(h, out var f) && f.Way != 0;
+    public static Tex Picture(IntPtr h) => all.TryGetValue(h, out var f) ? f.Pic : null;
 
     // ---- windows that change places, for Stage Manager ----
     /// From, To = the four corners of a picture on the screen in pixels. S0, S1 = its size at both ends without being turned. R0, R1 = how round its corners are.

@@ -88,7 +88,7 @@ static class Hw
 /// What is playing right now, from whichever app plays it.
 static class Player
 {
-    public static string Title = "", By = ""; public static bool On, Any, Can; public static Art Cover, Was; public static int Turn; static int tries; // Was = the cover before this one
+    public static string Title = "", By = "", Album = ""; public static bool On, Any, Can; public static Art Cover, Was; public static int Turn; static int tries; // Was = the cover before this one
     /// The colours of the cover, for everything that shows it: the strong one, and the one that lies over all of it.
     public static uint Tint = 0xFFFFFF, Tone = 0x3A3A40; public static string From = ""; public static long Since; // From = the app that plays it, Since = when this piece began to be shown
     /// How long the piece is and where it is now. Zero = the app does not say.
@@ -112,7 +112,7 @@ static class Player
         {
             if (all == null) { all = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); all.CurrentSessionChanged += (_, _) => App.Post(Look); } var s = all.GetCurrentSession(); Listen(s); var i = s == null ? null : await s.TryGetMediaPropertiesAsync(); var p = s?.GetPlaybackInfo(); var c = p?.Controls; bool on = p?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing, any = c != null && !string.IsNullOrEmpty(i?.Title), can = any && (c.IsPlayPauseToggleEnabled || c.IsPlayEnabled || c.IsPauseEnabled); int jump = any && c.IsPlaybackPositionEnabled ? 2 : 0, left = any && c.IsPreviousEnabled ? 1 : jump, right = any && c.IsNextEnabled ? 1 : jump;
             if (s?.GetTimelineProperties() is { } line && Environment.TickCount64 > again) { var end = line.EndTime - line.StartTime; Long = any && end > TimeSpan.FromSeconds(1) ? end : TimeSpan.Zero; at0 = line.Position - line.StartTime; when = line.LastUpdatedTime.Year > 2000 ? line.LastUpdatedTime : DateTimeOffset.Now; rate = p?.PlaybackRate ?? 1; Seeks = Long > TimeSpan.Zero && c?.IsPlaybackPositionEnabled == true; } From = s?.SourceAppUserModelId ?? "";
-            var key = i?.Title + "\n" + i?.Artist; if (key != shown) tries = 0; bool late = Cover == null && i?.Thumbnail != null && tries++ < 5; if (key == shown && !late && (on, any, can, left, right) == (On, Any, Can, Left, Right)) return; (On, Any, Can, Left, Right) = (on, any, can, left, right); Title = i?.Title ?? ""; By = i?.Artist ?? "";
+            var key = i?.Title + "\n" + i?.Artist; if (key != shown) tries = 0; bool late = Cover == null && i?.Thumbnail != null && tries++ < 5; if (key == shown && !late && (on, any, can, left, right) == (On, Any, Can, Left, Right)) return; (On, Any, Can, Left, Right) = (on, any, can, left, right); Title = i?.Title ?? ""; By = i?.Artist ?? ""; Album = i?.AlbumTitle ?? "";
             if (key != shown || late) { if (key != shown) Since = Environment.TickCount64; shown = key; Art next = null; try { if (i?.Thumbnail != null) { using var from = await i.Thumbnail.OpenReadAsync(); var mem = new MemoryStream(); await from.AsStreamForRead().CopyToAsync(mem); mem.Position = 0; next = await Task.Run(() => Art.From(mem)); (Tint, Tone) = next.Colours ?? (0xFFFFFF, 0x3A3A40); next.Upload(); } else (Tint, Tone) = (0xFFFFFF, 0x3A3A40); } catch (Exception e) { App.Log("cover: " + e.Message); } Was?.Free(); (Was, Cover) = (Cover, next); Turn++; }
             Board.Touch("music"); Board.Touch("record"); Island.Check(); if (Pop.Cur != null) Pop.Cur.Dirty = true;
         }
