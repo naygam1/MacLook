@@ -70,7 +70,7 @@ sealed class Dock : Surface
     /// A minimized window gets a place of its own, if he wants that and there is a picture of it.
     static void Tidy()
     {
-        foreach (var t in tiles) t.Leaving = !Set.I.Tiles || !Genie.Lies(t.Tile); if (!Set.I.Tiles) return; foreach (var h in Genie.Lying) if (!tiles.Any(t => t.Tile == h)) Add(h);
+        foreach (var t in tiles) t.Leaving = !Set.I.Tiles || !Genie.Lies(t.Tile); if (!Set.I.Tiles) return; foreach (var w in apps.SelectMany(a => a.Wins)) if (N.IsIconic(w.H) && !Games.Is(w.H)) Genie.Remember(w.H); foreach (var h in Genie.Lying.ToList()) if (!tiles.Any(t => t.Tile == h)) Add(h);
     }
     static void Add(IntPtr h) { var i = new Item { Tile = h, Name = N.Text(h) }; i.Click = () => Raise(h); i.Menu = () => [new("Open", i.Click), null, new("Close", () => N.PostMessageW(h, 0x10, 0, 0))]; tiles.Add(i); }
     /// Makes room for a window that is about to fly into the dock.

@@ -106,7 +106,7 @@ static class Themes
                     if (exe == null) return; if (!Runs) { using (Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true })) { } await Task.Delay(5000); } for (int i = 0; i < n; i++) { Tell(exe, "openWallpaper", "-file", w, "-monitor", i.ToString()); if (i < n - 1) await Task.Delay(300); } return;
                 }
                 if (exe != null && Runs) for (int i = 0; i < n; i++) Tell(exe, "closeWallpaper", "-monitor", i.ToString()); // it would lie over the picture
-                var d = (IDesktopWallpaper)new DesktopWallpaper(); d.SetPosition(4); if (all || ids[0] == null) d.SetWallpaper(null, w); else d.SetWallpaper(ids[0], w); Marshal.ReleaseComObject(d);
+                var t = new Thread(() => { try { var d = (IDesktopWallpaper)new DesktopWallpaper(); d.SetPosition(4); if (all || ids[0] == null) d.SetWallpaper(null, w); else d.SetWallpaper(ids[0], w); Marshal.ReleaseComObject(d); } catch (Exception e) { App.Log("wallpaper: " + e.Message); } }); t.SetApartmentState(ApartmentState.STA); t.Start();
             }
             catch (Exception e) { App.Log("wallpaper: " + e.Message); }
         });

@@ -65,6 +65,8 @@ sealed class Genie : Surface
 
     /// Windows that lie in the dock and of which there is a picture.
     public static IEnumerable<IntPtr> Lying => all.Values.Where(f => !f.Ours && f.Way >= 0 && f.Landed == 0).Select(f => f.H); public static bool Lies(IntPtr h) => all.TryGetValue(h, out var f) && f.Landed == 0 && N.IsWindow(h); public static bool Flies(IntPtr h) => all.TryGetValue(h, out var f) && f.Way != 0;
+    /// A window that was minimized without the effect, with the keyboard for example: its last picture is kept all the same.
+    public static void Remember(IntPtr h) { if (one == null || all.ContainsKey(h) || Desk.Grab(h) is not { } g) return; all[h] = new Fly { H = h, T = 1, R = g.at, To = g.at, Pic = G.Keep(g.pic, g.at.W, g.at.H), Open = () => { N.Still(h, true); N.ShowWindowAsync(h, 9); } }; }
     public static Tex Picture(IntPtr h) => all.TryGetValue(h, out var f) ? f.Pic : null;
 
     // ---- windows that change places, for Stage Manager ----
@@ -95,7 +97,7 @@ sealed class Genie : Surface
     /// Covers just the part of the screen that is needed, under the dock and the bar.
     static void Cover()
     {
-        var w = one.whole; var l = new List<RECT>(); foreach (var m in Moving) { l.Add(m.R); l.Add(m.To); if (m.SkyR.H > 0) l.Add(m.SkyR); } if (carried) l.Add(w); foreach (var p in trips.SelectMany(t => t.From.Concat(t.To))) l.Add(new RECT { L = (int)p.X, T = (int)p.Y, R = (int)p.X + 1, B = (int)p.Y + 1 });
+        var w = one.whole; var l = new List<RECT>(); foreach (var m in Moving) { l.Add(m.R); int more = Set.I.Tiles ? 2 * Math.Max(m.To.W, m.To.H) : 0; l.Add(new RECT { L = m.To.L - more, T = m.To.T - more, R = m.To.R + more, B = m.To.B + more }); /* the dock may still grow, and its icons move */ if (m.SkyR.H > 0) l.Add(m.SkyR); } if (carried) l.Add(w); foreach (var p in trips.SelectMany(t => t.From.Concat(t.To))) l.Add(new RECT { L = (int)p.X, T = (int)p.Y, R = (int)p.X + 1, B = (int)p.Y + 1 });
         var b = new RECT { L = l.Min(r => r.L), T = l.Min(r => r.T), R = l.Max(r => r.R), B = l.Max(r => r.B) }; b = new RECT { L = Math.Max(b.L - Soft, w.L), T = Math.Max(b.T - Soft, w.T), R = Math.Min(b.R + Soft, w.R), B = Math.Min(b.B + Soft, w.B) };
         one.X = b.L; one.Y = b.T; N.SetWindowPos(one.Out, Shell.Dock.In, b.L, b.T, b.W, b.H, 0x10); if (one.Visible) one.Render(); else one.Show(true); if (trips.Count > 0) N.SetWindowPos(one.Out, Shell.Dock.In, 0, 0, 0, 0, 0x13);
     }
