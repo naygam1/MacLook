@@ -21,12 +21,12 @@ static class Themes
     public static readonly string Walls = Path.Combine(AppContext.BaseDirectory, "assets", "walls");
     static Theme Own(string name, string file, uint accent, uint tone, int icons = 0) => new() { Name = name, Walls = [Path.Combine(Walls, file)], Accent = accent, Tone = tone, Icons = new(icons, accent), Widgets = 0 };
     public static readonly List<Theme> Made = [Own("Aurora", "aurora.jpg", 0x2FB6A0, 0x2A6F7A), Own("Dusk", "dusk.jpg", 0xF0567C, 0x6A4FA8), Own("Lagoon", "lagoon.jpg", 0x1E8FE8, 0x2F6FB0), Own("Dune", "dune.jpg", 0xE88A3A, 0x9A6A48), Own("Graphite", "graphite.jpg", 0x8C93A0, 0x59606E)];
-    static List<Theme> engine; static bool busy;
+    static List<Theme> engine; static bool busy; public static bool Bare; // Bare = without what is on this PC, for the pictures on the GitHub page
 
     /// Name of the shelf and what is on it. The wallpapers that go with the skin stand with its own themes.
     public static List<(string name, List<Theme> l)> Shelves()
     {
-        if (engine == null && !busy) Look0(); var r = new List<(string, List<Theme>)>(); var likes = Skin.I.Likes.Split('|', StringSplitOptions.RemoveEmptyEntries); var all = (engine ?? []).Where(t => !Skin.I.Themes.Any(s => s.Walls.Count == 1 && Same(s.Walls[0], t.Walls[0]))).ToList(); bool Liked(Theme t) => likes.Any(w => t.Name.Contains(w, StringComparison.OrdinalIgnoreCase));
+        if (Bare) engine ??= []; if (engine == null && !busy) Look0(); var r = new List<(string, List<Theme>)>(); var likes = Skin.I.Likes.Split('|', StringSplitOptions.RemoveEmptyEntries); var all = (engine ?? []).Where(t => !Skin.I.Themes.Any(s => s.Walls.Count == 1 && Same(s.Walls[0], t.Walls[0]))).ToList(); bool Liked(Theme t) => likes.Any(w => t.Name.Contains(w, StringComparison.OrdinalIgnoreCase));
         if (Skin.Here) r.Add((Skin.I.Shelf, Skin.I.Themes.Concat(all.Where(Liked)).ToList())); r.Add(("Made for this app", Made.Where(t => File.Exists(t.Walls[0])).ToList())); r.Add(("From Wallpaper Engine", all.Where(t => !Liked(t)).ToList())); return r.Where(s => s.Item2.Count > 0).ToList();
     }
     /// For pictures without colours.
