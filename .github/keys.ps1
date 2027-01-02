@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Continue'; Add-Type -AssemblyName System.Windows.Forms
 $t = Get-Content "$PSScriptRoot/stage.ps1" -Raw; $a = $t.IndexOf("@'") + 2; Add-Type -TypeDefinition $t.Substring($a, $t.IndexOf("'@") - $a) -ErrorAction Stop
 Add-Type 'using System; using System.Runtime.InteropServices; public static class K { [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint m, uint k); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); }'
 [void][S]::SetProcessDPIAware(); "screen: $([S]::Size(1920, 1080))"; Start-Sleep 1; $n = 0; $z = [IntPtr]::Zero
-$app = Split-Path (Split-Path (Resolve-Path $Exe)); $path = (Resolve-Path $Exe).Path; Set-Content "$app\settings.json" '{ }'; (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
+$app = Split-Path (Split-Path (Resolve-Path $Exe)); $path = (Resolve-Path $Exe).Path; Set-Content "$app\settings.json" '{ "Weekday": false, "Date": false, "H24": true }'; (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
 function Shot($name) { $script:n++; $b = New-Object Drawing.Bitmap 1920, 1080; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $g.Dispose(); $b.Save(("$Out\{0:00}-$name.jpg" -f $script:n), [Drawing.Imaging.ImageFormat]::Jpeg); $b.Dispose() }
 function Is($what, $want, $is) { if ("$is" -eq "$want") { "ok     $what" } else { "WRONG  ${what}: $is, not $want" } }
 function Tap([byte[]]$k, $wait = 900) { [S]::Keys($k); Start-Sleep -Milliseconds $wait }
@@ -12,7 +12,7 @@ function Row($i) { [S]::Click(1176, 374 + 50 * $i); Start-Sleep -Milliseconds 45
 function Mission { [S]::At(300, 930) -eq 'MacLookWindow' }
 function Opens($what, $want, [byte[]]$k) { Tap $k; Is "$what opens Mission Control: $want" $want (Mission); if (Mission) { Tap 0x1B } }
 function Saved { Start-Sleep -Milliseconds 800; $j = Get-Content "$app\settings.json" -Raw | ConvertFrom-Json; "$($j.MissionKeys) $($j.AppKeys) $($j.SearchKeys) $($j.KeyMission) $($j.KeyApp) $($j.KeySearch)" }
-function Page { [S]::Click(1747, 15); Start-Sleep -Milliseconds 900; [S]::Click(1753, 347); Start-Sleep -Milliseconds 1200; [S]::Click(667, 437); Start-Sleep -Milliseconds 700 }
+function Page { [S]::Click(1843, 15); Start-Sleep -Milliseconds 900; [S]::Click(1753, 347); Start-Sleep -Milliseconds 1200; [S]::Click(667, 437); Start-Sleep -Milliseconds 700 }
 $altW = 0x12, 0x57; $up = 0x11, 0x26; $down = 0x11, 0x28; $csJ = 0x11, 0x10, 0x4A; $note = Start-Process notepad -PassThru; Start-Sleep 2; $note.Refresh(); $hn = $note.MainWindowHandle; [void][K]::SetWindowPos($hn, $z, 20, 500, 500, 380, 4); Start-Process $path; Start-Sleep 7
 Opens 'at first Ctrl + Up' $true $up; Page; Shot 'page'; $first = Saved
 Row 0; Shot 'asking'; Tap 0x57; Shot 'only-w'; Is 'a letter alone changes nothing' $first (Saved)

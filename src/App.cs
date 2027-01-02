@@ -226,11 +226,11 @@ static class Shell
     static void Fullscreen()
     {
         // A game may give the screen another size. Ours were made for the old one, so they stay out of sight until it is back.
-        var now = N.Monitors(); var l = mons.Select(m => { var c = now.Find(n => n.H == m.H) ?? now.Find(n => n.R.L == m.R.L && n.R.T == m.R.T); var by = c == null ? 0 : Filler(c.R); return (m, by, hide: by != 0 || c?.R.Equals(m.R) != true); }).ToList(); taken = l.Any(o => Games.Is(o.by)); long t = Environment.TickCount64;
+        var now = N.Monitors(); var l = mons.Select(m => { var c = now.Find(n => n.H == m.H) ?? now.Find(n => n.R.L == m.R.L && n.R.T == m.R.T); var by = c == null ? 0 : Filler(c.R); bool other = c?.R.Equals(m.R) != true; return (m, by, hide: by != 0 || other, taken: by != 0 && (other || Games.Is(by))); }).ToList(); taken = l.Any(o => o.taken); long t = Environment.TickCount64;
         if (taken || !l.Any(o => o.hide && !Full(o.m.R))) covered = 0; else if (covered == 0) { covered = t; App.After("full", 150, Fullscreen); return; } else if (t - covered < 140) return; // some windows fill the screen only for a moment, and everything would vanish and come back
         if (!l.Any(o => !o.hide && Full(o.m.R)) || filler != N.GetForegroundWindow() || !Games.Is(filler)) back = 0; else if (back == 0) { back = t; App.After("full", 900, Fullscreen); return; } else if (t - back < 850) return; // while a game changes its picture it fills nothing for a moment
         if (l.Find(o => o.by != 0).by is var f && f != 0) filler = f;
-        bool full = false; foreach (var (m, _, c) in l) { if (m.Primary) full = c; foreach (var b in Bars) if (b.Mon.R.Equals(m.R)) b.Show(!c); if (c != Full(m.R)) { if (c) hidden.Add(m.R); else hidden.Remove(m.R); Board.Hide(Full); Stage.Hide(Full); } }
+        bool full = false; foreach (var (m, _, c, _) in l) { if (m.Primary) full = c; foreach (var b in Bars) if (b.Mon.R.Equals(m.R)) b.Show(!c); if (c != Full(m.R)) { if (c) hidden.Add(m.R); else hidden.Remove(m.R); Board.Hide(Full); Stage.Hide(Full); } }
         Dock.Show(!full); if (full == gaming) return; gaming = full; if (full) { var h = l.Find(o => o.m.Primary).by; App.Log(h == 0 ? "the main screen has another size" : $"makes room for a full screen: {Path.GetFileName(N.Describe(h).Exe)}, {N.Class(h)}{(taken ? ", a game" : "")}"); } Lights.Aim(); HotKeys.Update(); if (full) { Mission.End(); Desk.Stop(); } else Desk.Start(); Mission.Peek(!full && Stage.On); Dock.Refresh();
     }
     public static string Screens(List<Mon> l) => string.Join(", ", l.Select(m => $"{m.R.W}x{m.R.H} at {m.R.L},{m.R.T} {m.Z * 100:0} %"));
