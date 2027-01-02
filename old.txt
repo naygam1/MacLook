@@ -1,0 +1,16 @@
+screen: 0
+windows move along: True
+
+   6.54  before                                       Gamma > Beta box > Beta > Alpha > Alpha 2 > Delta > {min 0 CASCADIA_HOSTING_WINDOW_CLASS} > [DESKTOP]   keyboard: Gamma WindowsForms10.Window.8.app.0.34f5582_r6_ad1
+  16.62  start                                        Gamma > {min 0 CASCADIA_HOSTING_WINDOW_CLASS} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > [COVER] > Beta box > Alpha > Alpha 2 > Beta > Delta > [DESKTOP]   keyboard: Gamma WindowsForms10.Window.8.app.0.34f5582_r6_ad1
+work area: 0,30 to 1920,994; left edge: MacLookStage
+  17.89  hidden                                       Gamma > {min 0 CASCADIA_HOSTING_WINDOW_CLASS} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > [COVER] > Beta box > Alpha > Alpha 2 > Beta > Delta > [DESKTOP]   keyboard: Gamma WindowsForms10.Window.8.app.0.34f5582_r6_ad1
+  18.76  edge-shown                                   Gamma > {min 0 CASCADIA_HOSTING_WINDOW_CLASS} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > [COVER] > Beta box > Alpha > Alpha 2 > Beta > Delta > [DESKTOP]   keyboard: Gamma WindowsForms10.Window.8.app.0.34f5582_r6_ad1
+  19.70  edge-gone                                    Gamma > {min 0 CASCADIA_HOSTING_WINDOW_CLASS} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > {0 MacLookWindow} > [COVER] > Beta box > Alpha > Alpha 2 > Beta > Delta > [DESKTOP]   keyboard: Gamma WindowsForms10.Window.8.app.0.34f5582_r6_ad1
+  22.30  after-quit                                   Gamma > {min 0 CASCADIA_HOSTING_WINDOW_CLASS} > Beta box > Alpha > Alpha 2 > Beta > Delta > [DESKTOP]   keyboard: Gamma WindowsForms10.Window.8.app.0.34f5582_r6_ad1
+==== its own log
+2027-01-02T20:19:34 started 
+2027-01-02T20:19:34 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:19:35 live copies of windows: False, of the desktop: False
+2027-01-02T20:19:41 icon list not used: 1 right, 0 wrong
+==== crashes
