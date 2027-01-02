@@ -103,7 +103,7 @@ sealed class Genie : Surface
     }
     protected override void Draw()
     {
-        long now = Environment.TickCount64; if (trips.Count > 0) Step();
+        if (Shell.Dock == null) return; long now = Environment.TickCount64; if (trips.Count > 0) Step();
         foreach (var f in Moving)
         {
             if (Shell.Dock.Slot(f.H) is { } to) f.To = to;

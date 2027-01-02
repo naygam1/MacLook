@@ -24,15 +24,15 @@ static partial class Face
     }
 
     /// The card of the player when it takes the colours of the cover.
-    public static void Draw(Surface s, Placed p, Pen k, float x, float y, bool live, Album pics = null)
+    public static void Draw(Surface s, Placed p, Pen k, float x, float y, bool live, Album pics = null, float firm = 0, bool rough = false)
     {
         var (w, h) = Sizes[p.Size];
         switch (p.Kind)
         {
-            case "clock": Clock(p, k, x, y, live); break; case "world": World(p, k, x, y); break; case "calendar": Calendar(p, k, x, y); break; case "weather": Sky(s, p, k, x, y, w, live); break; case "music": Music(s, p, k, x, y, w, h, live); break;
+            case "clock" when p.Size == 0: Analog(p, k, x, y, live); break; case "clock": case "glassclock": Numbers(s, p, k, x, y, w, h, live, firm, rough); break; case "world": World(p, k, x, y); break; case "calendar": Calendar(p, k, x, y); break; case "weather": Sky(s, p, k, x, y, w, live); break; case "music": Music(s, p, k, x, y, w, h, live); break;
             case "reminders": Todos(s, p, k, x, y, w, h, live); break; case "system": Load(s, p, k, x, y, live); break; case "photos": Photos(s, p, k, x, y, w, h, live, pics); break; case "battery": Power(k, x, y); break;
             case "notes": Note(s, p, k, x, y, w, h, live); break; case "timer": Timer(s, p, k, x, y, live); break; case "screentime": Spend(p, k, x, y, live); break; case "network": Traffic(s, p, k, x, y, w, live); break; case "storage": Drives(p, k, x, y, live); break;
-            case "record": Deck(s, p, k, x, y, w, live); break; case "memory": Water(s, p, k, x, y, w, h, live); break; case "year": Year(p, k, x, y, w); break; case "glassclock": Big(s, p, k, x, y, w, h, live); break; case "countdown": Count(s, p, k, x, y, w, h, live, pics); break;
+            case "record": Deck(s, p, k, x, y, w, live); break; case "memory": Water(s, p, k, x, y, w, h, live); break; case "year": Year(p, k, x, y, w); break; case "countdown": Count(s, p, k, x, y, w, h, live, pics); break;
         }
     }
     /// What a widget says that first needs something from him.
@@ -46,25 +46,13 @@ static partial class Face
     // ---- time ----
     /// Numbers that stay where they are while they change.
     static void Digits(string t, float x, float y, float size, Color4 c, int weight) { float d = G.Wide("0", size, weight), n = G.Wide(":", size, weight) + size * .06f; x -= t.Sum(ch => ch == ':' ? n : d) / 2; foreach (var ch in t) { float w = ch == ':' ? n : d; G.Text(ch.ToString(), x + w / 2, ch == ':' ? y - size * .05f : y, size, c, weight, 0); x += w; } }
-    static void Hands(float x, float y, float r, DateTime t, Color4 ink, float size, bool seconds)
-    {
-        void Hand(double turn, float len, float thick) { float a = (float)(turn * Math.Tau), sx = MathF.Sin(a), sy = -MathF.Cos(a), neck = r * .17f; G.Line(x, y, x + sx * neck, y + sy * neck, ink, thick * .42f); G.Line(x + sx * neck, y + sy * neck, x + sx * len, y + sy * len, ink, thick, true); }
-        double sec = t.Second + (seconds ? t.Millisecond / 1000.0 : 0), min = t.Minute + sec / 60; Hand((t.Hour % 12 + min / 60) / 12, r * .50f, size); Hand(min / 60, r * .82f, size); G.Dot(x, y, size * .62f, ink); if (!seconds) return;
-        float b = (float)(sec / 60 * Math.Tau), bx = MathF.Sin(b), by = -MathF.Cos(b); G.Line(x - bx * r * .17f, y - by * r * .17f, x + bx * r * .92f, y + by * r * .92f, orange, size * .30f, true); G.Dot(x, y, size * .52f, orange); G.Dot(x, y, size * .20f, Look.Gray(ink.R > .5f ? .1f : 1));
-    }
-    static void Clock(Placed p, Pen k, float x, float y, bool live)
-    {
-        var c = City.From(p.Arg); if (p.Size > 0) { var t = live ? c?.Time ?? DateTime.Now : DateTime.Today.AddHours(10).AddMinutes(9); G.Text(t.ToString(Set.I.H24 ? "HH:mm" : "h:mm", en), x + 172, y + 71, 88, k.Ink, 300, 0); G.Text(t.ToString("dddd, MMMM d", en) + (c != null ? "  ·  " + c.Name : ""), x + 172, y + 133, 15, k.Soft, 600, 0, 312); return; }
-        float cx = x + 82, cy = y + 82, r = 69; G.Dot(cx, cy, r, k.Fill(.75f)); for (int i = 0; i < 60; i++) { float a = i * MathF.Tau / 60, sx = MathF.Sin(a), sy = -MathF.Cos(a); bool five = i % 5 == 0; G.Line(cx + sx * (r - 3), cy + sy * (r - 3), cx + sx * (r - (five ? 8.5f : 6.5f)), cy + sy * (r - (five ? 8.5f : 6.5f)), five ? k.Ink : k.Soft.At(k.Soft.A * .55f), five ? 1.9f : 1, true); }
-        for (int i = 1; i <= 12; i++) { float a = i * MathF.Tau / 12; G.Text(i.ToString(), cx + MathF.Sin(a) * (r - 19), cy - MathF.Cos(a) * (r - 19), 14, k.Ink, 600, 0); } if (c != null) G.Text(c.Name, cx, cy + 25, 9.5f, k.Soft, 600, 0, 70); Hands(cx, cy, r, live ? c?.Time ?? DateTime.Now : DateTime.Today.AddHours(10).AddMinutes(9).AddSeconds(32), k.Ink, 5.2f, !live || Board.Sweeping);
-    }
     public static readonly string Cities = "New York|40.71|-74.01|America/New_York;London|51.51|-0.13|Europe/London;Tokyo|35.69|139.69|Asia/Tokyo;Sydney|-33.87|151.21|Australia/Sydney";
     static void World(Placed p, Pen k, float x, float y)
     {
         var l = City.List(p.Arg == "" ? Cities : p.Arg).Take(4).ToList(); var here = DateTime.Now; float cw = (344 - 20) / 4f; x += 10 + (4 - l.Count) * cw / 2;
         for (int i = 0; i < l.Count; i++)
         {
-            var t = l[i].Time; float cx = x + cw * (i + .5f), cy = y + 54, r = 32; bool day = t.Hour is >= 6 and < 18; var ink = Look.Gray(day ? .08f : 1); G.Dot(cx, cy, r, day ? k.Dark ? Look.Gray(1, .94f) : Look.Gray(0, .085f) : Look.Gray(.06f, .82f)); for (int j = 0; j < 12; j++) { float a = j * MathF.Tau / 12, sx = MathF.Sin(a), sy = -MathF.Cos(a); G.Line(cx + sx * (r - 3), cy + sy * (r - 3), cx + sx * (r - 6.5f), cy + sy * (r - 6.5f), ink.At(j % 3 == 0 ? .95f : .45f), 1.3f, true); } Hands(cx, cy, r, t, ink, 3, false);
+            var t = l[i].Time; float cx = x + cw * (i + .5f), cy = y + 54, r = 32; bool day = t.Hour is >= 6 and < 18; var ink = Look.Gray(day ? .08f : 1); G.Dot(cx, cy, r, day ? k.Dark ? Look.Gray(1, .94f) : Look.Gray(0, .085f) : Look.Gray(.06f, .82f)); for (int j = 0; j < 12; j++) { float a = j * MathF.Tau / 12, sx = MathF.Sin(a), sy = -MathF.Cos(a); G.Line(cx + sx * (r - 3), cy + sy * (r - 3), cx + sx * (r - 6.5f), cy + sy * (r - 6.5f), ink.At(j % 3 == 0 ? .95f : .45f), 1.3f, true); } Hands(cx, cy, r, t, ink, 3, false, 0, orange);
             double off = Math.Round((t - here).TotalHours * 4) / 4; int d = (t.Date - here.Date).Days; G.Text(l[i].Name, cx, y + 102, 12, k.Ink, 600, 0, cw - 4); G.Text(d == 0 ? "Today" : d > 0 ? "Tomorrow" : "Yesterday", cx, y + 119, 10.5f, k.Soft, 500, 0); G.Text((off < 0 ? "−" : "+") + Math.Abs(off).ToString("0.##", en) + (Math.Abs(off) == 1 ? "HR" : "HRS"), cx, y + 134, 10.5f, k.Soft, 500, 0);
         }
     }

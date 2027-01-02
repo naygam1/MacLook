@@ -192,4 +192,24 @@ jobs:
           TO: results-look
         run: |
           mkdir -p r && cp -r look look.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
+  clock:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          dotnet publish src/MacLook.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o MacLook/app -v q
+          Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          ./.github/clock.ps1 -Exe MacLook/app/MacLook.exe -Out clock *>&1 | Out-File clock.txt -Encoding utf8
+      - if: always()
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          TO: results-clock
+        run: |
+          mkdir -p r && cp -r clock clock.txt r/; cd r; git init -q -b "$TO"; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results; git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "$TO"
 

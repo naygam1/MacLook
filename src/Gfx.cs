@@ -28,7 +28,7 @@ sealed class Tex : IDisposable
 }
 
 /// Everything that is drawn goes through here, on the graphics card.
-static unsafe class G
+static unsafe partial class G
 {
     public const int M = 48; // how much of the picture around a window is kept, so the glass can bend it at the edges
     public static ID3D11Device Dev; public static ID3D11DeviceContext Ctx; public static string Card; static IDXGIFactory2 fac; static IDCompositionDevice comp;
@@ -102,6 +102,13 @@ static unsafe class G
           float3 q=float3(i.q,1); float w=dot(D.xyz,q); float2 u=float2(dot(U.xyz,q),dot(F.xyz,q))/w, p=u*A.xy; float d=box(p), g=max(length(float2(ddx(d),ddy(d))),1e-4);
           float4 c=X0.Sample(Q,lerp(T.xy,T.zw,saturate(u)))*saturate(.5-d/g); c.rgb*=B.w; if(B.z>0){ float o=saturate(.5+d/g)*saturate(.5-(d-B.z)/g)*(1-c.a); c+=float4(U.w,F.w,D.w,1)*o; }
           c.a+=B.y*exp(-pow(max(box(p-float2(0,E.x))+A.w*.25,0)/A.w,2)*2)*(1-c.a); return w>0?c*B.x:0; }
+
+        // Letters. X2: their shape, red the large ones, green the small ones; X3: the same, blurred. T: their colour, and how far it hides what is behind them; F: colour of the small ones; A: how far they bend the picture, shine, shadow, how far that reaches; B: strength, how steep their edges are, whether there is a picture behind them
+        float4 ink(V i):SV_Target{
+          float2 p=i.q,u=(p-R.xy)/R.zw,e=E.x/R.zw,m=X2.SampleLevel(L,u,0).rg*float2(B.z>0||T.a>=1?1:.72,1),n=float2(X3.SampleLevel(L,u-float2(e.x,0),0).r-X3.SampleLevel(L,u+float2(e.x,0),0).r,X3.SampleLevel(L,u-float2(0,e.y),0).r-X3.SampleLevel(L,u+float2(0,e.y),0).r); float l=length(n),t=saturate(l*B.y); n/=max(l,1e-4); float s=shine(n);
+          float3 c=B.z>0?behind(p-n*A.x*t*t,0):T.rgb; c=lerp(c,T.rgb,T.a); c+=A.y*.50*s*t*t; c*=1-A.y*.20*t*(1-s);
+          float d=0; [unroll] for(int k=0;k<8;k++){ float2 o; sincos(k*.785398,o.y,o.x); o=X3.SampleLevel(L,u+(o*A.w-float2(0,A.w*.4))*e,0).rg; d+=o.x+o.y; } float a=saturate(m.r+m.g*F.a);
+          return float4(saturate(c)*m.r+F.rgb*F.a*m.g,a+A.z*saturate(d/8)*(1-a))*B.x; }
         """;
 
     static byte[] Compile(string entry, string kind) { if (Compiler.Compile(Hlsl, entry, "look", kind, out Blob b, out Blob err).Failure) throw new Exception(err?.AsString() ?? "shader " + entry); return b.AsBytes(); }
@@ -114,7 +121,7 @@ static unsafe class G
         var x = Dev.QueryInterface<IDXGIDevice>(); Card = x.GetAdapter().Description.Description; fac = x.GetAdapter().GetParent<IDXGIFactory2>(); comp = DComp.DCompositionCreateDevice<IDCompositionDevice>(x);
         f2 = D2D1.D2D1CreateFactory<ID2D1Factory1>(); soft = f2.CreateStrokeStyle(new StrokeStyleProperties1 { StartCap = CapStyle.Round, EndCap = CapStyle.Round, DashCap = CapStyle.Round, LineJoin = LineJoin.Round, MiterLimit = 4 }); D = f2.CreateDevice(x).CreateDeviceContext(DeviceContextOptions.None); brush = D.CreateSolidColorBrush(new Color4(1, 1, 1)); D.TextAntialiasMode = Vortice.Direct2D1.TextAntialiasMode.Grayscale;
         dw = DWrite.DWriteCreateFactory<IDWriteFactory5>(); IDWriteFontSetBuilder1 set = dw.CreateFontSetBuilder(); foreach (var f in new[] { "Inter.ttf", "Symbols.ttf" }) set.AddFontFile(dw.CreateFontFileReference(Path.Combine(AppContext.BaseDirectory, "assets", f))); fonts = dw.CreateFontCollectionFromFontSet(set.CreateFontSet());
-        vs = Dev.CreateVertexShader(Compile("vs", "vs_5_0")); psCopy = Dev.CreatePixelShader(Compile("copy", "ps_5_0")); psBlur = Dev.CreatePixelShader(Compile("blur", "ps_5_0")); psGlass = Dev.CreatePixelShader(Compile("glass", "ps_5_0")); psIcon = Dev.CreatePixelShader(Compile("icon", "ps_5_0")); psSuck = Dev.CreatePixelShader(Compile("suck", "ps_5_0")); psPane = Dev.CreatePixelShader(Compile("pane", "ps_5_0")); psIsle = Dev.CreatePixelShader(Compile("isle", "ps_5_0"));
+        vs = Dev.CreateVertexShader(Compile("vs", "vs_5_0")); psCopy = Dev.CreatePixelShader(Compile("copy", "ps_5_0")); psBlur = Dev.CreatePixelShader(Compile("blur", "ps_5_0")); psGlass = Dev.CreatePixelShader(Compile("glass", "ps_5_0")); psIcon = Dev.CreatePixelShader(Compile("icon", "ps_5_0")); psSuck = Dev.CreatePixelShader(Compile("suck", "ps_5_0")); psPane = Dev.CreatePixelShader(Compile("pane", "ps_5_0")); psIsle = Dev.CreatePixelShader(Compile("isle", "ps_5_0")); psInk = Dev.CreatePixelShader(Compile("ink", "ps_5_0"));
         cb = Dev.CreateBuffer((uint)sizeof(Con), BindFlags.ConstantBuffer); lin = Dev.CreateSamplerState(SamplerDescription.LinearClamp); mip = Dev.CreateSamplerState(new SamplerDescription(D11.Filter.Anisotropic, TextureAddressMode.Clamp, TextureAddressMode.Clamp, TextureAddressMode.Clamp, -.6f, 8, ComparisonFunction.Never, 0, float.MaxValue));
         over = Dev.CreateBlendState(new D11.BlendDescription(D11.Blend.One, D11.Blend.InverseSourceAlpha)); rast = Dev.CreateRasterizerState(new RasterizerDescription(CullMode.None, D11.FillMode.Solid) { ScissorEnable = true });
     }
@@ -266,15 +273,6 @@ static unsafe class G
     public static void Flood(ReadOnlySpan<Vector2> p, Color4 top, Color4 low, float y0, float y1)
     {
         using var g = f2.CreatePathGeometry(); using (var s = g.Open()) { s.BeginFigure(p[0], FigureBegin.Filled); foreach (var q in p[1..]) s.AddLine(q); s.EndFigure(FigureEnd.Closed); s.Close(); } var d = Flat(); using var stops = d.CreateGradientStopCollection([new GradientStop(0, top), new GradientStop(1, low)]); using var b = d.CreateLinearGradientBrush(new LinearGradientBrushProperties(new(0, y0), new(0, y1)), stops); b.Opacity = Alpha; d.FillGeometry(g, b);
-    }
-    static IDWriteTextFormat serif; static string serifOf = "";
-    /// Large numbers of glass: the desktop shines through them, blurred and brighter, with light on their upper edges. behind = there is a picture of the desktop for this window.
-    public static void GlassText(string s, float x, float y, float size, bool behind)
-    {
-        if (serif == null) { using var all = dw.GetSystemFontCollection(false); serifOf = new[] { "Sitka Display", "Sitka Banner", "Cambria", "Georgia" }.FirstOrDefault(n => all.FindFamilyName(n, out _)) ?? "Times New Roman"; serif = dw.CreateTextFormat(serifOf, null, FontWeight.SemiBold, FontStyle.Normal, FontStretch.Normal, size, "en-us"); serif.WordWrapping = WordWrapping.NoWrap; }
-        using var l = dw.CreateTextLayout(s, serif, 4000, 400); using (var even = dw.CreateTypography()) { even.AddFontFeature(new FontFeature { NameTag = FontFeatureTag.LiningFigures, Parameter = 1 }); l.SetTypography(even, new TextRange(0, (uint)s.Length)); } var m = l.Metrics; /* all numbers of the same height */ var at = new Vector2(x - m.Width / 2, y - m.Height / 2); var d = Flat(); void Once(ID2D1Brush b, float dx, float dy) => d.DrawTextLayout(at + new Vector2(dx, dy), l, b, DrawTextOptions.None); Once(Br(Look.Gray(0, .20f)), 0, 2.2f); Once(Br(Look.Gray(0, .10f)), 0, 4.5f); Once(Br(Look.Gray(1, .75f)), -.5f, -.9f);
-        if (behind && cur.Scene?.Soft != null) { using var surf = cur.Scene.Soft.T.QueryInterface<IDXGISurface>(); using var bmp = d.CreateBitmapFromDxgiSurface(surf, new BitmapProperties1(new PixelFormat(Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Ignore), 96, 96, BitmapOptions.None)); using var b = d.CreateBitmapBrush(bmp); b.Transform = Matrix3x2.CreateScale((cur.PW + 2f * cur.Mg) / cur.Scene.Soft.W / unit, (cur.PH + 2f * cur.Mg) / cur.Scene.Soft.H / unit) * Matrix3x2.CreateTranslation(-cur.Mg / unit, -cur.Mg / unit); b.Opacity = Alpha; Once(b, 0, 0); }
-        using var stops = d.CreateGradientStopCollection([new GradientStop(0, Look.Gray(1, .90f)), new GradientStop(.5f, Look.Gray(1, .52f)), new GradientStop(1, Look.Gray(1, .34f))]); using var g = d.CreateLinearGradientBrush(new LinearGradientBrushProperties(new(x - m.Width / 2, y - size * .42f), new(x + m.Width / 2, y + size * .42f)), stops); g.Opacity = Alpha; Once(g, 0, 0);
     }
     /// A filled shape with these corners.
     public static void Shape(ReadOnlySpan<Vector2> p, Color4 c) { using var g = f2.CreatePathGeometry(); using (var s = g.Open()) { s.BeginFigure(p[0], FigureBegin.Filled); foreach (var q in p[1..]) s.AddLine(q); s.EndFigure(FigureEnd.Closed); s.Close(); } Flat().FillGeometry(g, Br(c)); }
