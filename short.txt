@@ -1,0 +1,64 @@
+Microsoft Windows Server 2025 Datacenter 10.0.26100.0 AMD64; Microsoft Hyper-V Video
+screen 1920x1080: 0
+   0.11  ==== start
+   0.12  work area:  -> 0,0 1920x1032
+   0.12  programs:  -> 
+   0.12  Explorer:  -> 3596
+   0.12  Windows taskbar:  -> VISIBLE
+   0.12  bar:  -> gone
+   0.39  programs:  -> 8668
+   0.51  work area: 0,0 1920x1032 -> 0,0 1920x1080
+   0.51  programs: 8668 -> 4256 8668
+   0.54  Windows taskbar: gone
+   0.58  Windows taskbar:  -> VISIBLE
+   0.59  Windows taskbar: gone
+   1.80  work area: 0,0 1920x1080 -> 0,0 1920x994
+   1.80  bar: gone -> there
+   1.87  Windows taskbar:  -> VISIBLE
+   1.93  work area: 0,0 1920x994 -> 0,30 1920x964
+   1.93  Windows taskbar: gone
+   9.18  picture 2 started, yellow dots: 367
+  11.30  ==== old the overlay has taken the keyboard: True
+  11.35  picture 3 old-front, yellow dots: 238
+  12.45  ==== old overlay gone
+  14.46  ==== old the overlay has taken the keyboard: True
+  15.48  ==== old overlay gone
+  17.49  ==== old the overlay has taken the keyboard: True
+  18.50  ==== old overlay gone
+  18.83  ==== old something fills the screen for a tenth of a second: True
+  20.09  ==== old something fills the screen for a tenth of a second: True
+  21.40  ==== old something fills the screen for a tenth of a second: True
+  22.42  ==== old a real full screen for three seconds
+  22.61  bar: there -> gone
+  25.57  bar: gone -> there
+  25.64  ==== old full screen gone: True
+  27.65  ==== old opens notepad.exe
+  30.77  picture 4 old-notepad-a, yellow dots: 354
+  30.88  picture 5 old-notepad-b, yellow dots: 353
+  30.96  ==== old opens msedge.exe --no-first-run --new-window about:blank
+  34.55  picture 6 old-msedge-a, yellow dots: 364
+  34.67  picture 7 old-msedge-b, yellow dots: 231
+  34.78  ==== quit
+  34.82  programs: 4256 8668 -> 4256 7868 8668
+  34.96  work area: 0,30 1920x964 -> 0,30 1920x1050
+  34.96  programs: 4256 7868 8668 -> 4256 8668
+  34.99  work area: 0,30 1920x1050 -> 0,0 1920x1080
+  35.01  bar: there -> gone
+  35.06  Windows taskbar:  -> VISIBLE
+  35.07  work area: 0,0 1920x1080 -> 0,0 1920x1032
+  35.16  programs: 4256 8668 -> 4256
+  36.36  programs: 4256 -> 
+  39.02  picture 8 after-quit, yellow dots: 206
+==== its own log
+2027-01-02T20:17:48 started 
+2027-01-02T20:17:49 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:17:49 live copies of windows: False, of the desktop: False
+2027-01-02T20:17:56 icon list not used: 1 right, 0 wrong
+2027-01-02T20:18:10 makes room for a full screen: pwsh.exe, Static
+==== crashes
+==== files
+app 1
+log.txt 386
+pins.txt 119
+settings.json 1688
+widgets.json 1333

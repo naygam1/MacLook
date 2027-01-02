@@ -1,0 +1,226 @@
+Microsoft Windows Server 2025 Datacenter 10.0.26100.0 AMD64; Microsoft Hyper-V Video
+screen 1920x1080: 0
+  40.68  ==== start
+  40.68  work area:  -> 0,0 1920x1032
+  40.68  programs:  -> 
+  40.68  Explorer:  -> 3596
+  40.68  Windows taskbar:  -> VISIBLE
+  40.68  bar:  -> gone
+  40.89  programs:  -> 6240
+  41.06  programs: 6240 -> 6240 8880
+  41.09  work area: 0,0 1920x1032 -> 0,0 1920x1080
+  41.10  Windows taskbar: gone
+  42.14  work area: 0,0 1920x1080 -> 0,0 1920x994
+  42.14  bar: gone -> there
+  42.21  work area: 0,0 1920x994 -> 0,30 1920x964
+  42.21  Windows taskbar:  -> VISIBLE
+  42.23  Windows taskbar: gone
+  49.73  picture 2 started, yellow dots: 341
+  49.83  ==== live an overlay lies over the whole screen
+  52.89  picture 3 live-overlay-a, yellow dots: 333
+  55.04  picture 4 live-overlay-b, yellow dots: 344
+  57.14  ==== live overlay gone
+  57.14  ==== live opens notepad.exe
+  60.23  picture 5 live-notepad-a, yellow dots: 326
+  60.36  picture 6 live-notepad-b, yellow dots: 326
+  60.43  ==== live opens msedge.exe --no-first-run --new-window about:blank
+  64.37  picture 7 live-msedge-a, yellow dots: 194
+  64.50  picture 8 live-msedge-b, yellow dots: 199
+  64.57  ==== live opens explorer.exe C:\Windows
+  67.89  picture 9 live-explorer-a, yellow dots: 72
+  68.02  picture 10 live-explorer-b, yellow dots: 1104
+  68.09  ==== live opens charmap.exe
+  71.29  picture 11 live-charmap-a, yellow dots: 1160
+  71.49  picture 12 live-charmap-b, yellow dots: 991
+  71.56  ==== live opens msedge.exe --no-first-run --start-maximized --new-window https://example.com
+  74.78  picture 13 live-msedge-a, yellow dots: 201
+  74.89  picture 14 live-msedge-b, yellow dots: 200
+  74.96  ==== live opens explorer.exe C:\Users
+  78.04  picture 15 live-explorer-a, yellow dots: 76
+  78.15  picture 16 live-explorer-b, yellow dots: 388
+  78.37  ==== live clicks the yellow button: True
+  78.95  picture 17 live-genie, yellow dots: 79
+  79.03  picture 18 live-genie, yellow dots: 78
+  79.10  picture 19 live-genie, yellow dots: 197
+  79.18  picture 20 live-genie, yellow dots: 196
+  79.25  picture 21 live-genie, yellow dots: 198
+  81.23  ==== live Mission Control
+  82.82  picture 22 live-mission, yellow dots: 389
+  84.57  ==== live another program keeps a strip at the right edge for 7 seconds
+  85.02  work area: 0,30 1920x964 -> 0,30 1860x964
+  91.63  picture 23 live-strip, yellow dots: 379
+  91.70  ==== live strip gone
+  91.71  work area: 0,30 1860x964 -> 0,30 1920x964
+  96.74  ==== other screen size for one second, like a game: screen 1280x720: 0
+  96.74  work area: 0,30 1920x964 -> 0,30 1280x604
+  96.90  Windows taskbar:  -> VISIBLE
+  97.02  work area: 0,30 1280x604 -> 0,30 1280x690
+  97.08  Windows taskbar: gone
+  97.17  bar: there -> gone
+  97.76  screen 1920x1080: 0
+  97.76  work area: 0,30 1280x690 -> 0,30 1920x1050
+  97.85  Windows taskbar:  -> VISIBLE
+  97.88  work area: 0,30 1920x1050 -> 0,30 1920x964
+  97.90  Windows taskbar: gone
+  98.01  bar: gone -> there
+ 103.77  same program still running: True
+ 103.77  widgets at first: 1470,134 164x164; 1470,494 344x164; 30,404 344x164; 390,44 344x164; 390,764 164x164
+ 103.80  work area: 0,30 1920x964 -> 0,30 1600x784
+ 103.80  ==== other screen size for good: screen 1600x900: 0
+ 103.91  Windows taskbar:  -> VISIBLE
+ 103.93  work area: 0,30 1600x784 -> 0,30 1600x870
+ 103.97  Windows taskbar: gone
+ 104.03  Windows taskbar:  -> VISIBLE
+ 104.06  Windows taskbar: gone
+ 104.27  bar: there -> gone
+ 104.81  widgets after 1 s: 
+ 105.81  widgets after 2 s: 
+ 106.81  widgets after 3 s: 
+ 107.39  work area: 0,30 1600x870 -> 0,0 1600x900
+ 107.49  programs: 6240 8880 -> 4604 6240 8880
+ 107.49  Windows taskbar:  -> VISIBLE
+ 107.51  Windows taskbar: gone
+ 107.68  programs: 4604 6240 8880 -> 4604 6240 8880 9316
+ 107.75  programs: 4604 6240 8880 9316 -> 4604 8880 9316
+ 107.81  widgets after 4 s: 
+ 108.78  bar: gone -> there
+ 108.79  work area: 0,0 1600x900 -> 0,0 1600x814
+ 108.82  widgets after 5 s: 
+ 108.88  Windows taskbar:  -> VISIBLE
+ 108.92  work area: 0,0 1600x814 -> 0,30 1600x784
+ 108.92  Windows taskbar: gone
+ 109.01  programs: 4604 8880 9316 -> 4604 9316
+ 109.01  Windows taskbar:  -> VISIBLE
+ 109.03  Windows taskbar: gone
+ 109.17  Windows taskbar:  -> VISIBLE
+ 109.25  Windows taskbar: gone
+ 109.83  widgets after 6 s: 0,404 344x164; 1150,134 164x164; 1150,494 344x164; 70,44 344x164; 70,650 164x164
+ 110.84  widgets after 7 s: 0,404 344x164; 1150,134 164x164; 1150,494 344x164; 70,44 344x164; 70,650 164x164
+ 111.84  widgets after 8 s: 0,404 344x164; 1150,134 164x164; 1150,494 344x164; 70,44 344x164; 70,650 164x164
+ 112.85  widgets after 9 s: 0,404 344x164; 1150,134 164x164; 1150,494 344x164; 70,44 344x164; 70,650 164x164
+ 113.86  widgets after 10 s: 0,404 344x164; 1150,134 164x164; 1150,494 344x164; 70,44 344x164; 70,650 164x164
+ 114.88  widgets after 11 s: 0,404 344x164; 1150,134 164x164; 1150,494 344x164; 70,44 344x164; 70,650 164x164
+ 115.88  widgets after 12 s: 0,404 344x164; 1150,134 164x164; 1150,494 344x164; 70,44 344x164; 70,650 164x164
+ 115.91  picture 24 other-screen, yellow dots: 381
+ 115.97  work area: 0,30 1600x784 -> 0,30 1920x964
+ 115.97  screen 1920x1080: 0
+ 116.18  work area: 0,30 1920x964 -> 0,30 1920x784
+ 116.79  bar: there -> gone
+ 116.98  widgets back after 1 s: 
+ 117.98  widgets back after 2 s: 
+ 118.99  widgets back after 3 s: 
+ 119.99  widgets back after 4 s: 
+ 120.31  work area: 0,30 1920x784 -> 0,30 1920x1050
+ 120.35  work area: 0,30 1920x1050 -> 0,0 1920x1080
+ 120.43  programs: 4604 9316 -> 860 4604 9316
+ 120.46  Windows taskbar:  -> VISIBLE
+ 120.49  Windows taskbar: gone
+ 120.50  Windows taskbar:  -> VISIBLE
+ 120.51  Windows taskbar: gone
+ 120.64  programs: 860 4604 9316 -> 860 2516 4604 9316
+ 120.71  programs: 860 2516 4604 9316 -> 860 2516 9316
+ 120.99  widgets back after 5 s: 
+ 121.79  work area: 0,0 1920x1080 -> 0,0 1920x994
+ 121.79  bar: gone -> there
+ 121.88  Windows taskbar:  -> VISIBLE
+ 121.90  work area: 0,0 1920x994 -> 0,30 1920x964
+ 121.92  Windows taskbar: gone
+ 121.93  programs: 860 2516 9316 -> 860 2516
+ 121.99  Windows taskbar:  -> VISIBLE
+ 122.00  widgets back after 6 s: 
+ 122.03  Windows taskbar: gone
+ 122.20  Windows taskbar:  -> VISIBLE
+ 122.31  Windows taskbar: gone
+ 123.04  widgets back after 7 s: 1470,134 164x164; 1470,494 344x164; 30,404 344x164; 390,44 344x164; 390,764 164x164
+ 124.04  widgets back after 8 s: 1470,134 164x164; 1470,494 344x164; 30,404 344x164; 390,44 344x164; 390,764 164x164
+ 125.04  widgets back after 9 s: 1470,134 164x164; 1470,494 344x164; 30,404 344x164; 390,44 344x164; 390,764 164x164
+ 126.04  widgets back after 10 s: 1470,134 164x164; 1470,494 344x164; 30,404 344x164; 390,44 344x164; 390,764 164x164
+ 127.05  widgets back after 11 s: 1470,134 164x164; 1470,494 344x164; 30,404 344x164; 390,44 344x164; 390,764 164x164
+ 128.07  widgets back after 12 s: 1470,134 164x164; 1470,494 344x164; 30,404 344x164; 390,44 344x164; 390,764 164x164
+ 128.15  picture 25 screen-back, yellow dots: 390
+ 128.28  ==== quit
+ 128.31  programs: 860 2516 -> 860 2516 9896
+ 128.42  work area: 0,30 1920x964 -> 0,30 1920x1050
+ 128.46  programs: 860 2516 9896 -> 860 2516
+ 128.48  work area: 0,30 1920x1050 -> 0,0 1920x1080
+ 128.49  bar: there -> gone
+ 128.60  Windows taskbar:  -> VISIBLE
+ 128.62  work area: 0,0 1920x1080 -> 0,0 1920x1032
+ 128.69  programs: 860 2516 -> 2516
+ 129.91  programs: 2516 -> 
+ 132.48  picture 26 after-quit, yellow dots: 396
+ 132.54  ==== starts without live copies
+ 132.55  programs:  -> 6516
+ 132.72  programs: 6516 -> 3208 6516
+ 132.74  work area: 0,0 1920x1032 -> 0,0 1920x1080
+ 132.78  Windows taskbar: gone
+ 132.80  Windows taskbar:  -> VISIBLE
+ 132.83  Windows taskbar: gone
+ 133.83  work area: 0,0 1920x1080 -> 0,0 1920x994
+ 133.83  bar: gone -> there
+ 133.92  Windows taskbar:  -> VISIBLE
+ 133.93  work area: 0,0 1920x994 -> 0,30 1920x964
+ 133.96  Windows taskbar: gone
+ 134.02  Windows taskbar:  -> VISIBLE
+ 134.05  Windows taskbar: gone
+ 141.59  picture 27 calm, yellow dots: 393
+ 141.65  ==== calm opens notepad.exe
+ 144.71  picture 28 calm-notepad-a, yellow dots: 268
+ 144.83  picture 29 calm-notepad-b, yellow dots: 259
+ 144.91  ==== calm opens msedge.exe --no-first-run --new-window about:blank
+ 148.11  picture 30 calm-msedge-a, yellow dots: 208
+ 148.23  picture 31 calm-msedge-b, yellow dots: 203
+ 148.29  ==== calm clicks the yellow button: False
+ 148.78  picture 32 calm-genie, yellow dots: 206
+ 148.85  picture 33 calm-genie, yellow dots: 203
+ 148.92  picture 34 calm-genie, yellow dots: 205
+ 149.00  picture 35 calm-genie, yellow dots: 204
+ 149.06  picture 36 calm-genie, yellow dots: 208
+ 151.02  ==== calm Mission Control
+ 152.61  picture 37 calm-mission, yellow dots: 369
+ 153.78  ==== killed, like a crash
+ 153.99  bar: there -> gone
+ 154.01  work area: 0,30 1920x964 -> 0,0 1920x1080
+ 154.10  programs: 3208 6516 -> 3208
+ 154.11  Windows taskbar:  -> VISIBLE
+ 154.13  Windows taskbar: gone
+ 154.14  Windows taskbar:  -> VISIBLE
+ 154.17  Windows taskbar: gone
+ 154.19  Windows taskbar:  -> VISIBLE
+ 155.32  work area: 0,0 1920x1080 -> 0,0 1920x1032
+ 155.36  programs: 3208 -> 
+ 159.05  picture 38 after-crash, yellow dots: 206
+==== its own log
+2027-01-02T20:17:48 started 
+2027-01-02T20:17:49 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:17:49 live copies of windows: False, of the desktop: False
+2027-01-02T20:17:56 icon list not used: 1 right, 0 wrong
+2027-01-02T20:18:10 makes room for a full screen: pwsh.exe, Static
+2027-01-02T20:18:29 started 
+2027-01-02T20:18:30 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:18:30 live copies of windows: False, of the desktop: False
+2027-01-02T20:18:36 icon list not used: 1 right, 0 wrong
+2027-01-02T20:19:25 the main screen has another size
+2027-01-02T20:19:32 the main screen has another size
+2027-01-02T20:19:35 starts again: other screens: 1600x900 at 0,0 100 %
+2027-01-02T20:19:36 started 
+2027-01-02T20:19:36 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1600x900 at 0,0 100 %
+2027-01-02T20:19:36 live copies of windows: False, of the desktop: False
+2027-01-02T20:19:43 icon list not used: 1 right, 0 wrong
+2027-01-02T20:19:45 the main screen has another size
+2027-01-02T20:19:48 starts again: other screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:19:48 started 
+2027-01-02T20:19:49 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:19:49 live copies of windows: False, of the desktop: False
+2027-01-02T20:19:56 icon list not used: 1 right, 0 wrong
+2027-01-02T20:20:01 started --calm
+2027-01-02T20:20:01 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 0,0 100 %
+2027-01-02T20:20:01 live copies of windows: False, of the desktop: False
+2027-01-02T20:20:08 icon list not used: 1 right, 0 wrong
+==== crashes
+==== files
+app 1
+log.txt 1969
+pins.txt 119
+settings.json 1688
+widgets.json 1663
