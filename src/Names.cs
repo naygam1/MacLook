@@ -24,7 +24,7 @@ static class Names
     static void Take(One[] l) => App.Post(() => { all = l; at = Environment.TickCount64; (Pop.Cur as AppsPanel)?.Again(); });
     public static void Leave() { asked++; foreach (var t in pics.Values) t?.Dispose(); pics.Clear(); App.After("files", 600_000, () => { all = []; Sweep(); }); App.After("tidy", 3000, Sweep); }
     /// .NET would keep hundreds of MB of leftovers from the reading.
-    public static void Sweep() => Task.Run(() => GC.Collect(2, GCCollectionMode.Aggressive, true, true));
+    public static void Sweep() { if (App.Moving) App.After("tidy", 600, Sweep); else Task.Run(() => GC.Collect(2, GCCollectionMode.Aggressive, true, true)); } // everything stands still for a moment
 
     /// each = called with what is there so far after every drive, so the first search does not have to wait for all of them.
     public static void Scan(Action<One[]> each, Action<One[]> done)

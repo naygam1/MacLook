@@ -20,7 +20,7 @@ sealed class Art
         var key = size + string.Join("|", from); if (all.TryGetValue(key, out var a)) return a; all[key] = a = new Art();
         Task.Run(async () =>
         {
-            await gate.WaitAsync(); try { foreach (var f in from) { if (string.IsNullOrEmpty(f)) continue; try { if (Load(f, size, out int w, out int h) is { } src && a.Take(src, w, h, Path.GetFileName(f).StartsWith("Trash"))) { a.Fit(); break; } } catch (Exception e) { App.Log(f + " " + e.Message); } } } finally { gate.Release(); }
+            await gate.WaitAsync(); try { foreach (var f in from) { if (string.IsNullOrEmpty(f) || f != from[^1] && N.Blank(f)) continue; try { if (Load(f, size, out int w, out int h) is { } src && a.Take(src, w, h, Path.GetFileName(f).StartsWith("Trash"))) { a.Fit(); break; } } catch (Exception e) { App.Log(f + " " + e.Message); } } } finally { gate.Release(); }
             if (a.px != null) App.Post(a.Upload);
         });
         return a;
@@ -105,7 +105,7 @@ sealed class Art
         // On a dark plate a white logo takes the colour its plate had, and a black one turns white.
         var avg = isLogo ? logo / Math.Max(1, logo.W) : lit > 0 ? mean / lit : Vector4.One; float light = Lum(avg), spread = Math.Max(Plate.X, Math.Max(Plate.Y, Plate.Z)) - Math.Min(Plate.X, Math.Min(Plate.Y, Plate.Z)), vivid = Math.Max(avg.X, Math.Max(avg.Y, avg.Z)) - Math.Min(avg.X, Math.Min(avg.Y, avg.Z));
         if (isLogo && Math.Min(avg.X, Math.Min(avg.Y, avg.Z)) > .7f && spread > .22f) { var c = Vector3.Lerp(Plate / Math.Max(Plate.X, Math.Max(Plate.Y, Plate.Z)), Vector3.One, .14f); OnDark = new(c, 1); }
-        else if (Kind != 1 && light < .33f && vivid < .3f) OnDark = new(.93f, .93f, .95f, 1);
+        else if (Kind != 1 && light < .33f && vivid < .3f) OnDark = new(.93f, .93f, .95f, 1); if (Kind == 2 && lo > .72f && vivid < .2f) Plate = new(.17f, .17f, .19f); // a white shape needs a dark plate to be seen
         return true;
     }
 }

@@ -25,7 +25,7 @@ static class HotKeys
     }
     public static void Update()
     {
-        var o = Set.I; bool free = !Shell.Gaming && SettingsWindow.Open?.Asking != true, excel = Shell.Front?.Exe.EndsWith(@"\EXCEL.EXE", StringComparison.OrdinalIgnoreCase) == true;
+        var o = Set.I; bool free = !Shell.Gaming && !Shell.Playing && SettingsWindow.Open?.Asking != true, excel = Shell.Front?.Exe.EndsWith(@"\EXCEL.EXE", StringComparison.OrdinalIgnoreCase) == true;
         int K(bool on, int k) => free && on && !(excel && (k & 255) is >= 0x25 and <= 0x28) ? k : 0; // Excel needs the arrows itself
         var now = (K(o.KeyMission, o.MissionKeys), K(o.KeyApp, o.AppKeys), K(o.KeySearch, o.SearchKeys)); if (now == was) return; was = now; for (int i = 1; i < 4; i++) Put(i, false, 0, 0, null); // all go first, two may have changed places
         void New(int id, int k, Action act) => Put(id, k != 0, (uint)k >> 8, (uint)k & 255, act); New(1, now.Item1, () => Mission.Toggle()); New(2, now.Item2, Mission.Front); New(3, now.Item3, () => Pop.Toggle("search", () => new AppsPanel(Shell.Here, false)));
@@ -40,7 +40,7 @@ static class Corners
     public static void Update() { if (Set.I.Corners.Any(c => c > 0)) App.Every("corners", 40, Look); else App.Stop("corners"); }
     static void Look()
     {
-        if (Shell.Gaming || N.GetAsyncKeyState(1) < 0 || N.GetAsyncKeyState(2) < 0) return; N.GetCursorPos(out var c); var r = Shell.Here.R; int x = c.X <= r.L + 1 ? 0 : c.X >= r.R - 2 ? 1 : -9, y = c.Y <= r.T + 1 ? 0 : c.Y >= r.B - 2 ? 2 : -9, now = Math.Max(-1, x + y);
+        if (Shell.Gaming || Shell.Playing || N.GetAsyncKeyState(1) < 0 || N.GetAsyncKeyState(2) < 0) return; N.GetCursorPos(out var c); var r = Shell.Here.R; int x = c.X <= r.L + 1 ? 0 : c.X >= r.R - 2 ? 1 : -9, y = c.Y <= r.T + 1 ? 0 : c.Y >= r.B - 2 ? 2 : -9, now = Math.Max(-1, x + y);
         if (now != at) { at = now; seen = 0; return; } if (now < 0 || ++seen != 2) return; Acts[Math.Clamp(Set.I.Corners[now], 0, Acts.Length - 1)].act?.Invoke(); // it has to stay there for a moment, so passing by does nothing
     }
 }

@@ -53,8 +53,8 @@ static class Lids
     static void Sweep()
     {
         if (Shell.Gaming) { foreach (var l in all.Values) Drop(l); return; }
-        mons = N.Monitors(); var open = N.Handles(); foreach (var l in all.Values) { l.Open = open.Contains(l.Win); if (!N.IsWindow(l.Win)) { Drop(l); continue; } Place(l); if (Environment.TickCount64 > l.Wait) N.Still(l.Win, true); }
-        foreach (var h in open) if (!all.ContainsKey(h) && !N.IsIconic(h) && N.Obeys(h)) { var l = all[h] = new Lid { Win = h, Full = N.IsZoomed(h) }; uint t = N.GetWindowThreadProcessId(h, out uint p); l.Hook = N.SetWinEventHook(0x8001, 0x800B, 0, moved, p, t, 0); Look(l); }
+        mons = N.Monitors(); var open = N.Handles(); foreach (var l in all.Values) { l.Open = open.Contains(l.Win); if (!N.IsWindow(l.Win) || Games.Is(l.Win)) { Drop(l); continue; } Place(l); if (Environment.TickCount64 > l.Wait) N.Still(l.Win, true); }
+        foreach (var h in open) if (!all.ContainsKey(h) && !N.IsIconic(h) && !Games.Is(h) && N.Obeys(h)) { var l = all[h] = new Lid { Win = h, Full = N.IsZoomed(h) }; uint t = N.GetWindowThreadProcessId(h, out uint p); l.Hook = N.SetWinEventHook(0x8001, 0x800B, 0, moved, p, t, 0); Look(l); }
     }
     /// A window was put somewhere else in the order, and its lid has to go with it. Twice, because the window may take a moment.
     public static void Follow(IntPtr h) { void Now() => N.PostThreadMessageW(thread, 0x400, h, 0); Now(); Task.Delay(40).ContinueWith(_ => Now()); }

@@ -26,7 +26,7 @@ sealed class Bar : Surface
     {
         var c = Now(); if (c != clock || Film.On) { clock = c; Dirty = true; } long now = Environment.TickCount64;
         if (Set.I.Lang && layouts > 1 && now > langAt) { langAt = now + 700; var id = (int)(N.GetKeyboardLayout(N.GetWindowThreadProcessId(N.GetForegroundWindow(), out _)) & 0xFFFF); string l = lang; try { l = new CultureInfo(id).TwoLetterISOLanguageName.ToUpperInvariant(); } catch (CultureNotFoundException) { } if (l != lang) { lang = l; Dirty = true; } }
-        if (now > inkAt) Ink();
+        if (now > inkAt && !App.Moving) Ink();
     }
     /// Black or white text, whichever can be read on the desktop picture.
     void Ink()
@@ -84,7 +84,7 @@ sealed class Bar : Surface
 
     void Titles()
     {
-        var f = Shell.Front; bool finder = Shell.Finder(f); string name = Shell.NameOf(f); titles.Clear(); titles.Add(("", Logo)); titles.Add((name, () => AppMenu(f, finder, name))); if (!Set.I.Titles || f?.Exe == "") return;
+        var f = Shell.Front; bool finder = Shell.Finder(f); string name = Shell.NameOf(f); titles.Clear(); titles.Add(("", Logo)); titles.Add((name, () => AppMenu(f, finder, name))); if (!Set.I.Titles || f?.Exe == "" || f != null && Games.Is(f.H)) return;
         titles.Add(("File", () => { var l = new List<MI>(); if (finder) l.Add(new("New Finder Window", () => N.Open("explorer.exe"))); else if (!Set.I.Alone.Contains(f.Exe)) l.Add(new("New Window", () => Dock.Another(Dock.Match(f)?.Launch ?? f.Exe, f.Exe))); if (f != null) { if (l.Count > 0) l.Add(null); l.Add(new("Close Window", () => N.PostMessageW(f.H, 0x10, 0, 0))); } return l; }));
         titles.Add(("Edit", () => [new("Undo", () => Press(0x11, 0x5A), "⌃Z"), new("Redo", () => Press(0x11, 0x59), "⌃Y"), null, new("Cut", () => Press(0x11, 0x58), "⌃X"), new("Copy", () => Press(0x11, 0x43), "⌃C"), new("Paste", () => Press(0x11, 0x56), "⌃V"), new("Select All", () => Press(0x11, 0x41), "⌃A")]));
         if (finder) titles.Add(("Go", () => [Go("Home", "shell:Profile"), Go("Desktop", "shell:Desktop"), Go("Documents", "shell:Personal"), Go("Downloads", "shell:Downloads"), Go("Pictures", "shell:My Pictures"), Go("Music", "shell:My Music"), Go("Movies", "shell:My Video"), null, Go("Computer", "shell:MyComputerFolder"), Go("Trash", "shell:RecycleBinFolder")]));

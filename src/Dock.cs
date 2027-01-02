@@ -129,7 +129,7 @@ sealed class Dock : Surface
         // glass
         float a0 = Bend(x0), a1 = Bend(x0 + total); var (gx, gy) = Spot((a0 + a1) / 2, off + down, Upright ? thick : a1 - a0, Upright ? a1 - a0 : thick); float gw = Upright ? thick : a1 - a0, gh = Upright ? a1 - a0 : thick;
         plate = new RECT { L = SX(gx), T = SY(gy), R = SX(gx + gw), B = SY(gy + gh) }; long now = Environment.TickCount64;
-        if (now > inkAt) { inkAt = now + 1500; float l = Desk.Luma(plate.L, plate.T, Math.Max(1, plate.W), Math.Max(1, plate.H)); var t = Look.Dock; l = l * (1 - t.TintA) + (t.Tint.X * .3f + t.Tint.Y * .59f + t.Tint.Z * .11f) * t.TintA; ink = ink > .5f ? l > .62f ? 0 : 1 : l < .48f ? 1 : 0; }
+        if (now > inkAt && (inkAt == 0 || !App.Moving)) { inkAt = now + 1500; float l = Desk.Luma(plate.L, plate.T, Math.Max(1, plate.W), Math.Max(1, plate.H)); var t = Look.Dock; l = l * (1 - t.TintA) + (t.Tint.X * .3f + t.Tint.Y * .59f + t.Tint.Z * .11f) * t.TintA; ink = ink > .5f ? l > .62f ? 0 : 1 : l < .48f ? 1 : 0; }
         G.Glass(gx, gy, gw, gh, thick * o.DockRound, Look.Dock); var pen = Look.Gray(Ease("ink", ink, .5f), .80f);
         foreach (var i in row)
         {
@@ -144,9 +144,10 @@ sealed class Dock : Surface
         {
             if (i.Line || (dragging && i == grab)) continue; if (i.Press.To(grab == i && over == i ? 1 : 0, Dt, .14f)) Busy = true; float s = i.Size * (.25f + .75f * i.Grow.X), up = 0;
             if (i.Jumps > 0 || i.Waiting > now) { Busy = true; i.Jump += Dt / .60f; if (i.Jump >= 1) { i.Jump = 0; if (i.Jumps > 0) i.Jumps--; } up = 4 * i.Jump * (1 - i.Jump) * tile * .62f; }
-            var (px, py) = Spot(i.Mid, bottom + up, s, s); G.Icon(i.Art, px, py, s, o.IconRound, Set.Of(i.Name), i.Press.X, Math.Clamp(i.Grow.X * 1.4f - .3f, 0, 1));
+            var (px, py) = Spot(i.Mid, bottom + up, s, s); float rest = 1 - Math.Clamp(amp * 6, 0, 1); if (rest > 0 && up == 0) { float w = MathF.Round(s * Z) / Z, d = (s - w) / 2; (px, py, s) = (px + (MathF.Round((px + d) * Z) / Z - px) * rest, py + (MathF.Round((py + d) * Z) / Z - py) * rest, s + (w - s) * rest); } // at rest every icon lies exactly on the pixels
+            G.Icon(i.Art, px, py, s, o.IconRound, Set.Of(i.Name), i.Press.X, Math.Clamp(i.Grow.X * 1.4f - .3f, 0, 1), free: true);
         }
-        if (dragging) { float s = Ease("lift", tile * 1.12f, .2f, from: tile); G.Icon(grab.Art, Math.Clamp(MX - s / 2, 0, W - s), Math.Clamp(MY - s / 2, 0, H - s), s, o.IconRound, Set.Of(grab.Name), 0, outside ? .55f : 1); if (outside) Label("Remove", MX, Math.Max(20, MY - s / 2 - 22), 1); }
+        if (dragging) { float s = Ease("lift", tile * 1.12f, .2f, from: tile); G.Icon(grab.Art, Math.Clamp(MX - s / 2, 0, W - s), Math.Clamp(MY - s / 2, 0, H - s), s, o.IconRound, Set.Of(grab.Name), 0, outside ? .55f : 1, free: true); if (outside) Label("Remove", MX, Math.Max(20, MY - s / 2 - 22), 1); }
 
         // name of the icon under the mouse
         float tell = Ease("name", over is { Line: false } && o.Labels && !dragging && grab == null && Menu.Owner == null ? 1 : 0, .16f); if (tell > .01f && shown != null) { var (nx, ny) = Spot(shown.Mid, bottom + shown.Size + 21, 0, 0); Label(shown.Name, nx, ny, tell); }
@@ -191,6 +192,7 @@ sealed class Dock : Surface
         Refresh(); if (i.Launch == SettingsApp) return [new("Open", () => Run(i)), new(i.Pin ? "Remove from Dock" : "Keep in Dock", () => { i.Pin = !i.Pin; Save(); Refresh(); })];
         var l = new List<MI>(); foreach (var w in i.Wins.Take(10)) l.Add(new(w.Title, () => Raise(w.H), Tick: w.H == N.GetForegroundWindow())); if (i.Wins.Count(w => !N.IsIconic(w.H)) > 1) { l.Add(null); l.Add(new("Show All Windows", () => Mission.Toggle(i))); } if (l.Count > 0) l.Add(null);
         if (i.Wins.Count == 0 || i.Name == "Finder" || !Set.I.Alone.Contains(i.Wins[0].Exe)) { l.Add(new(i.Wins.Count > 0 ? "New Window" : "Open", () => Run(i))); l.Add(null); } if (i.Name != "Finder") l.Add(new(i.Pin ? "Remove from Dock" : "Keep in Dock", () => { i.Pin = !i.Pin; Save(); Refresh(); })); if (File.Exists(i.Exe)) l.Add(new("Show in Finder", () => N.Open("explorer.exe", $"/select,\"{i.Exe}\"")));
+        if (i.Wins.Count > 0 && i.Name != "Finder" && i.Wins[0] is var one && !one.Exe.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase)) { bool game = Games.Is(one.H); l.Add(new("This Is a Game", () => Games.Say(one.Exe, !game), Tick: game)); }
         l.Add(new("Change Icon…", () => Files.PickIcon(i.Name, Reload))); if (File.Exists(OwnIcon(i.Name))) l.Add(new("Use Original Icon", () => { File.Delete(OwnIcon(i.Name)); Art.Forget(i.Name); Reload(); }));
         if (i.Wins.Count > 0) { l.Add(null); l.Add(new("Hide", () => i.Wins.ForEach(w => Lids.Down(w.H)))); l.Add(new("Quit", () => i.Wins.ForEach(w => N.PostMessageW(w.H, 0x10, 0, 0)))); }
         return l;

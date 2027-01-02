@@ -14,7 +14,7 @@ sealed class Lights : Surface
     /// Looks which window is in front now.
     public static void Aim()
     {
-        var h = !Shell.Gaming && Shell.Front is { Exe: not "" } f && N.Handles().Contains(f.H) && (f.H == win || N.Obeys(f.H)) ? f.H : 0;
+        var h = !Shell.Gaming && Shell.Front is { Exe: not "" } f && N.Handles().Contains(f.H) && !Games.Is(f.H) && (f.H == win || N.Obeys(f.H)) ? f.H : 0;
         if (h != 0) { long s = N.GetWindowLongPtrW(h, -16); Works = 1 | ((s & 0x20000) != 0 ? 2 : 0) | ((s & 0x10000) != 0 ? 4 : 0); }
         if (h != win)
         {

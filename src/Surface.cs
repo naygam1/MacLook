@@ -55,7 +55,7 @@ abstract unsafe partial class Surface
     public int X, Y; public readonly int PW, PH; public readonly float W, H, Z; public int Mg => (int)MathF.Ceiling(G.M * Z);
     protected int SX(float x) => X + (int)MathF.Round(x * Z); protected int SY(float y) => Y + (int)MathF.Round(y * Z);
     IDXGISwapChain1 chain; IDCompositionTarget target; public ID3D11Texture2D Back; public ID3D11RenderTargetView Rtv; public ID2D1Bitmap1 Bmp; public Scene Scene; protected bool Reserved;
-    public bool Visible { get; private set; } public bool Dirty = true, Busy, Gone; bool drawing; long last; protected float Dt;
+    public bool Visible { get; private set; } public bool Dirty = true, Busy, Gone, Behind; /* Behind = the picture under the glass has changed */ bool drawing; long last; protected float Dt;
     protected float MX = -9999, MY = -9999, Wheel; protected bool Down, Up, RUp, Held; protected string Active; float downX, downY;
     readonly Dictionary<string, Spring> springs = new();
     public virtual float Sigma => Look.Sigma;
@@ -117,8 +117,8 @@ abstract unsafe partial class Surface
         if (drawing || Gone) return; drawing = true;
         try
         {
-            long now = Stopwatch.GetTimestamp(); Dt = Busy ? Math.Clamp((now - last) / (float)Stopwatch.Frequency, .0005f, .034f) : .004f; last = now; Dirty = false; Busy = false;
-            if (Live) Scene.Update(this); Before(); G.Begin(this); Draw(); G.End(); chain?.Present(0, PresentFlags.None).CheckError();
+            long now = Stopwatch.GetTimestamp(); Dt = Busy ? Math.Clamp((now - last) / (float)Stopwatch.Frequency, .0005f, .034f) : .004f; last = now; Dirty = Behind = Busy = false;
+            if (Live) Scene.Update(this); if (Pace.On) Pace.Lap("glass of " + GetType().Name); Before(); G.Begin(this); Draw(); if (Pace.On) Pace.Lap("draw " + GetType().Name); G.End(); if (Pace.On) Pace.Lap("finish " + GetType().Name); chain?.Present(0, PresentFlags.None).CheckError(); if (Pace.On) Pace.Lap("show " + GetType().Name);
         }
         catch (Exception e) { App.Log(e); if (G.Dev.DeviceRemovedReason is { Failure: true } r) App.Restart($"the graphics card was lost, {r.Code:X8}", true); }
         drawing = false; Wheel = 0; if (Up) Active = null;
