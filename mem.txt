@@ -1,0 +1,8 @@
+before/app/MacLook.exe  (131 MB)
+after 6 s: own RAM 148 MB, asked for 171 MB, 4.3 s of work
+after 20 s: own RAM 239 MB, asked for 264 MB, 12.7 s of work
+after 45 s: own RAM 242 MB, asked for 266 MB, 13.1 s of work
+new/app/MacLook.exe  (131 MB)
+after 6 s: own RAM 69 MB, asked for 83 MB, 5.6 s of work
+after 20 s: own RAM 77 MB, asked for 90 MB, 6.8 s of work
+after 45 s: own RAM 73 MB, asked for 85 MB, 7.7 s of work
