@@ -76,7 +76,7 @@ sealed partial class SettingsWindow : Surface
     {
         Say(y, s); float n = Math.Clamp((v - lo) / (hi - lo), 0, 1), x = X0 + CW - 268, w = 254; if (Slider("sl" + s, x, y + 21, w, ref n)) { set(lo + n * (hi - lo)); Set.Changed(place); } if (a != null) { G.Text(a, x + 4, y + 41, 10.5f, Look.Soft); G.Text(b, x + w - 4, y + 41, 10.5f, Look.Soft, 400, 1); }
     });
-    Row Choice(string s, string[] names, int v, Action<int> set, bool place = false) => new(44, y => { Say(y + 2, s); float w = names.Sum(n => G.Wide(n, 12.5f, 500) + 26); int n = v; if (Pick("ch" + s, X0 + CW - w - 12, y + 22, w, names, ref n)) { set(n); Set.Changed(place); } });
+    Row Choice(string s, string[] names, int v, Action<int> set, bool place = false) => new(44, y => { Say(y + 2, s); float w = Wide(names); int n = v; if (Pick("ch" + s, X0 + CW - w - 12, y + 22, w, names, ref n)) { set(n); Set.Changed(place); } });
     /// A shortcut: a switch, and a button that waits for other keys.
     Row Keys(int id, string s, string sub, bool v, Action<bool> set, int keys, Action<int> put)
     {
@@ -89,11 +89,6 @@ sealed partial class SettingsWindow : Surface
         Say(y, s); float w = 178, x = X0 + CW - w - 12; bool lit = Over(x, y + 7, w, 26) || Menu.Owner == this && Pop.Cur.Id == "drop" + s; G.Box(x, y + 7, w, 26, 8, Look.Fill(lit ? 1.7f : 1.1f)); G.Text(names[v], x + 11, y + 19.5f, 12.5f, Look.Ink, 500, -1, w - 34); G.Sym("chevron_up_chevron_down", x + w - 13, y + 20, 12, Look.Soft);
         if (Click("drop" + s, x, y + 7, w, 26)) { int ax = SX(x), ay = SY(y + 36); App.Post(() => Pop.Toggle("drop" + s, () => Menu.Make(this, "drop" + s, names.Select((n, i) => new MI(n, () => { set(i); Set.Changed(); }, Tick: i == v)).ToList(), ax, ay, 1))); }
     });
-    bool Pick(string id, float x, float y, float w, string[] names, ref int v)
-    {
-        G.Box(x, y - 13, w, 26, 13, Look.Fill(1.1f)); float px = x, sx = 0, sw = 0; bool hit = false; for (int i = 0; i < names.Length; i++) { float iw = G.Wide(names[i], 12.5f, 500) + 26; if (i == v) { sx = px; sw = iw; } px += iw; }
-        float ax = Ease(id + "x", sx - x, .26f, .86f) + x, aw = Ease(id + "w", sw, .26f, .86f); G.Box(ax + 1.5f, y - 11.5f, aw - 3, 23, 11.5f, Look.Accent); px = x; for (int i = 0; i < names.Length; i++) { float iw = G.Wide(names[i], 12.5f, 500) + 26; G.Text(names[i], px + iw / 2, y - .5f, 12.5f, i == v ? Look.Gray(1) : Look.Ink, 500, 0); if (Click(id + i, px, y - 13, iw, 26) && v != i) { v = i; hit = true; } px += iw; } return hit;
-    }
     /// A line of colours; the rainbow one opens two bars for any other colour. none = there may be no colour at all.
     Row Colors(string s, uint v, uint[] list, Action<uint> set, bool none = false)
     {
@@ -102,16 +97,9 @@ sealed partial class SettingsWindow : Surface
             Say(y, s); float x = X0 + CW - 24; bool other = v != 0 && !list.Contains(v) || own; if (Click("own" + s, x - 11, y + 10, 22, 22)) { edit = own ? "" : s; Dirty = true; } for (int i = 0; i < 24; i++) { float a = i * MathF.PI / 12; G.Line(x, y + 21, x + MathF.Cos(a) * 9, y + 21 + MathF.Sin(a) * 9, Hue(i / 24f, .5f), 3.2f); } if (other) G.Circle(x, y + 21, 11.4f, Look.Ink, 1.6f);
             for (int i = list.Length - 1; i >= 0; i--) { x -= 25; G.Dot(x, y + 21, 9, Look.C(list[i])); if (v == list[i]) G.Circle(x, y + 21, 11.4f, Look.Ink, 1.6f); if (Click("c" + s + i, x - 12, y + 9, 24, 24)) { edit = ""; set(list[i]); Set.Changed(); } }
             if (none) { x -= 25; G.Circle(x, y + 21, 8.5f, Look.Soft, 1.4f); G.Line(x - 6, y + 27, x + 6, y + 15, Look.C(0xFF453A), 1.6f); if (v == 0) G.Circle(x, y + 21, 11.4f, Look.Ink, 1.6f); if (Click("n" + s, x - 12, y + 9, 24, 24)) { edit = ""; set(0); Set.Changed(); } }
-            if (!own) return; var (h, l) = Hsl(v == 0 ? 0x3478F6 : v); float bx = X0 + 24, bw = CW - 48; bool to = Bar("hue" + s, bx, y + 58, bw, ref h, t => Hue(t, .5f)); to |= Bar("lum" + s, bx, y + 84, bw, ref l, t => Hue(h, t)); if (to) { var c = Hue(h, l); set(Math.Max(1, (uint)(c.R * 255) << 16 | (uint)(c.G * 255) << 8 | (uint)(c.B * 255))); Set.Changed(); }
+            if (!own) return; var (h, l) = Hsl(v == 0 ? 0x3478F6 : v); float bx = X0 + 24, bw = CW - 48; bool to = Band("hue" + s, bx, y + 58, bw, ref h, t => Hue(t, .5f)); to |= Band("lum" + s, bx, y + 84, bw, ref l, t => Hue(h, t)); if (to) { var c = Hue(h, l); set(Math.Max(1, (uint)(c.R * 255) << 16 | (uint)(c.G * 255) << 8 | (uint)(c.B * 255))); Set.Changed(); }
         });
     }
-    bool Bar(string id, float x, float y, float w, ref float v, Func<float, Color4> col)
-    {
-        G.Dot(x, y, 7, col(0)); G.Dot(x + w, y, 7, col(1)); for (int i = 0; i < 80; i++) G.Box(x + w * i / 80, y - 7, w / 80 + .8f, 14, 0, col(i / 79f)); bool hit = false; if (Drag(id, x - 8, y - 11, w + 16, 22)) { float n = Math.Clamp((MX - x) / w, 0, 1); hit = n != v; v = n; } G.Dot(x + w * v, y, 9.5f, Look.Gray(1)); G.Dot(x + w * v, y, 7, col(v)); return hit;
-    }
-    /// hue 0 to 1; light 0 = black, .5 = the pure colour, 1 = white
-    static Color4 Hue(float h, float l) { float F(float n) { float k = (n + h * 12) % 12; return l - Math.Min(l, 1 - l) * Math.Max(-1, Math.Min(Math.Min(k - 3, 9 - k), 1)); } return new(F(0), F(8), F(4)); }
-    static (float h, float l) Hsl(uint c) { var v = Look.Rgb(c); float a = Math.Max(v.X, Math.Max(v.Y, v.Z)), b = Math.Min(v.X, Math.Min(v.Y, v.Z)), d = a - b; if (d < .001f) return (0, a); float h = a == v.X ? (v.Y - v.Z) / d + 6 : a == v.Y ? (v.Z - v.X) / d + 2 : (v.X - v.Y) / d + 4; return (h % 6 / 6, (a + b) / 2); }
     void Chosen(float x, float y, float w, float h, float r, bool on, string s) { if (on) G.Ring(x - 4, y - 4, w + 8, h + 8, r + 4, Look.Accent, 2.4f); G.Text(s, x + w / 2, y + h + 17, 12, on ? Look.Ink : Look.Soft, on ? 600 : 400, 0); }
 
     // ---- pages ----

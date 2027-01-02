@@ -52,7 +52,7 @@ abstract unsafe partial class Surface
     /// Low = lies on the desktop, below all other windows. Covered = a window hides all of it, so it is not drawn.
     public readonly bool Low; public bool Covered; public IntPtr In, Out; readonly bool quiet; protected RECT zone;
     /// X, Y, PW, PH = place and size on the screen in its own pixels. W, H and everything that is drawn = in units that are Z pixels large, so it looks the same on every screen.
-    public int X, Y; public readonly int PW, PH; public readonly float W, H, Z; public int Mg => (int)MathF.Ceiling(G.M * Z);
+    public int X, Y; public readonly int PW, PH; public readonly float W, H, Z; public virtual int Mg => (int)MathF.Ceiling(G.M * Z);
     protected int SX(float x) => X + (int)MathF.Round(x * Z); protected int SY(float y) => Y + (int)MathF.Round(y * Z);
     IDXGISwapChain1 chain; IDCompositionTarget target; public ID3D11Texture2D Back; public ID3D11RenderTargetView Rtv; public ID2D1Bitmap1 Bmp; public Scene Scene; protected bool Reserved;
     public bool Visible { get; private set; } /// Calm = something in it goes on moving for as long as it is there. It is drawn 60 times a second, and nothing has to wait for it.

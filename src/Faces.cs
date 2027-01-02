@@ -68,7 +68,6 @@ static partial class Face
     }
 
     // ---- the large clock of glass ----
-    static void Big(Surface s, Placed p, Pen k, float x, float y, float w, float h, bool live) { var c = City.From(p.Arg); var t = live ? c?.Time ?? DateTime.Now : DateTime.Today.AddHours(9).AddMinutes(41); string day = t.ToString("dddd, MMMM d", en) + (c != null ? "  ·  " + c.Name : ""); G.Text(day, x + w / 2, y + 25, 17, Look.Gray(0, .22f), 600, 0, w); G.Text(day, x + w / 2, y + 24, 17, Look.Gray(1, .93f), 600, 0, w); G.GlassText(t.ToString(Set.I.H24 ? "HH:mm" : "h:mm", en), x + w / 2, y + 96, 118, live); }
 
     // ---- the countdown ----
     /// Arg = name, day and picture, with tabs between them.

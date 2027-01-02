@@ -24,6 +24,23 @@ abstract partial class Surface
     {
         bool hit = Click(id, x, y - h / 2, w, h); float p = Ease(id, Active == id && Over(x, y - h / 2, w, h), .12f); G.Box(x, y - h / 2, w, h, h / 2, main ? Look.Accent : Look.Fill(1.5f)); if (p > .01f) G.Box(x, y - h / 2, w, h, h / 2, Look.Gray(Look.Dark ? 1 : 0, .14f * p)); G.Text(text, x + w / 2, y - .5f, 13, main ? Look.Gray(1) : Look.Ink, 500, 0, w - 12); return hit;
     }
+    protected static float Wide(string[] names) => names.Sum(n => G.Wide(n, 12.5f, 500) + 26);
+    /// One of a few names; w = Wide(names).
+    protected bool Pick(string id, float x, float y, float w, string[] names, ref int v)
+    {
+        G.Box(x, y - 13, w, 26, 13, Look.Fill(1.1f)); float px = x, sx = 0, sw = 0; bool hit = false; for (int i = 0; i < names.Length; i++) { float iw = G.Wide(names[i], 12.5f, 500) + 26; if (i == v) { sx = px; sw = iw; } px += iw; }
+        float ax = Ease(id + "x", sx - x, .26f, .86f) + x, aw = Ease(id + "w", sw, .26f, .86f); G.Box(ax + 1.5f, y - 11.5f, aw - 3, 23, 11.5f, Look.Accent); px = x; for (int i = 0; i < names.Length; i++) { float iw = G.Wide(names[i], 12.5f, 500) + 26; G.Text(names[i], px + iw / 2, y - .5f, 12.5f, i == v ? Look.Gray(1) : Look.Ink, 500, 0); if (Click(id + i, px, y - 13, iw, 26) && v != i) { v = i; hit = true; } px += iw; } return hit;
+    }
+    /// A bar of colours.
+    protected bool Band(string id, float x, float y, float w, ref float v, Func<float, Color4> col)
+    {
+        G.Dot(x, y, 7, col(0)); G.Dot(x + w, y, 7, col(1)); for (int i = 0; i < 80; i++) G.Box(x + w * i / 80, y - 7, w / 80 + .8f, 14, 0, col(i / 79f)); bool hit = false; if (Drag(id, x - 8, y - 11, w + 16, 22)) { float n = Math.Clamp((MX - x) / w, 0, 1); hit = n != v; v = n; } G.Dot(x + w * v, y, 9.5f, Look.Gray(1)); G.Dot(x + w * v, y, 7, col(v)); return hit;
+    }
+    /// hue 0 to 1; light 0 = black, .5 = the pure colour, 1 = white
+    protected static Color4 Hue(float h, float l) { float F(float n) { float k = (n + h * 12) % 12; return l - Math.Min(l, 1 - l) * Math.Max(-1, Math.Min(Math.Min(k - 3, 9 - k), 1)); } return new(F(0), F(8), F(4)); }
+    protected static (float h, float l) Hsl(uint c) { var v = Look.Rgb(c); float a = Math.Max(v.X, Math.Max(v.Y, v.Z)), b = Math.Min(v.X, Math.Min(v.Y, v.Z)), d = a - b; if (d < .001f) return (0, a); float h = a == v.X ? (v.Y - v.Z) / d + 6 : a == v.Y ? (v.Z - v.X) / d + 2 : (v.X - v.Y) / d + 4; return (h % 6 / 6, (a + b) / 2); }
+    /// Lets something glide to the place that draws it near, and away from there again, instead of jumping. key = that place, or NaN while it only follows the mouse.
+    protected float Pull(string id, float to, float key, ref (float at, float seen) o) { if (!key.Equals(o.at)) Kick(id, o.seen - to); o = (key, to + Ease(id, 0, .14f)); return o.seen; }
     readonly Dictionary<string, (string now, string was)> shown = new();
     /// What was shown before in this place, and how far the change has come, from 0 to 1.
     internal (string was, float t) Change(string id, string now, float time)

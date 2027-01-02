@@ -195,7 +195,7 @@ static class Shell
     static void Focus(IntPtr h)
     {
         if (h == 0) return; seen = h; N.GetWindowThreadProcessId(h, out uint pid); if (pid == Environment.ProcessId) { Playing = false; HotKeys.Update(); return; } if (Mission.Shown) Mission.Leave(h);
-        if (Pop.Cur is { } open) { N.GetWindowThreadProcessId(N.GetForegroundWindow(), out uint now); if (now != Environment.ProcessId && !(open is Gallery && N.Class(h) is "Progman" or "WorkerW")) open.Close(); } // normally it closes itself when it loses the keyboard
+        if (Pop.Cur is { } open) { N.GetWindowThreadProcessId(N.GetForegroundWindow(), out uint now); if (now != Environment.ProcessId && !(open is Gallery or Tailor && N.Class(h) is "Progman" or "WorkerW")) open.Close(); } // normally it closes itself when it loses the keyboard
         var c = N.Class(h); if (c is "Shell_TrayWnd" or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "TopLevelWindowForOverflowXamlIsland" or "ForegroundStaging") return;
         Front = c is "Progman" or "WorkerW" ? null : N.Describe(h); Playing = Games.Is(h); foreach (var b in Bars) b.Front(); Fullscreen(); Lights.Aim(); HotKeys.Update(); if (!gaming) Desk.Search();
     }

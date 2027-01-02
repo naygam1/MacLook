@@ -2,7 +2,11 @@ using System.Text.Json;
 namespace MacLook;
 
 /// One widget as it is saved. X, Y = how far its top right corner is from the top right corner of its screen. Arg = the city, the pictures...
-sealed class Placed { public string Kind = "", Arg = "", On = ""; public int Size, Screen, Style = -1; public float X, Y; [System.Text.Json.Serialization.JsonIgnore] public float L, T; [System.Text.Json.Serialization.JsonIgnore] public Mon M; } // Style = its own look, or -1: like the others. On = its monitor. L, T = where it is now: at X, Y, unless the screen has become too small for that
+sealed class Placed
+{
+    public string Kind = "", Arg = "", On = ""; public int Size, Screen, Style = -1; public float X, Y, Scale = 1; public int Mid; public Watch Clock; // Style = its own look, or -1: like the others. On = its monitor. Mid: 1 = it stays in the middle of the screen from side to side, 2 = from top to bottom, 3 = both
+    [System.Text.Json.Serialization.JsonIgnore] public float L, T, S = 1; [System.Text.Json.Serialization.JsonIgnore] public Mon M; // where and how large it is now: as it was saved, unless the screen has become too small for that
+}
 /// Done = when it was ticked off; a moment later it goes.
 sealed class Todo { static int count; public readonly int Id = ++count; public string Text = ""; [System.Text.Json.Serialization.JsonIgnore] public long Done; }
 
@@ -31,10 +35,10 @@ static class Board
 {
     public sealed record Kind(string Id, string Name, string Icon, string Say, int[] Sizes, Func<bool> Here = null);
     public static readonly Kind[] Kinds = [
-        new("weather", "Weather", "cloud_sun_fill", "The weather now and in the days to come.", [0, 1, 2]), new("clock", "Clock", "clock_fill", "The time here or in another city.", [0, 1]), new("world", "World Clock", "globe", "The time in four cities.", [1]), new("calendar", "Calendar", "calendar", "Today, and the month around it.", [0, 1]),
-        new("reminders", "Reminders", "list_bullet", "Things to do. Click a circle when something is done.", [0, 1, 2]), new("notes", "Notes", "square_pencil", "Click it and write.", [0, 1, 2]), new("timer", "Timer", "timer", "Rings when the time is up.", [0]), new("photos", "Photos", "photo_fill", "Your own pictures. Several take turns.", [0, 1, 2]), new("music", "Now Playing", "music_note", "What is playing, in any app.", [0, 1, 2]), new("record", "Record Player", "music_albums_fill", "Plays whatever you play. Put the arm on the record, or take it off.", [2, 0]), new("glassclock", "Glass Clock", "clock", "The time in large numbers, without a card.", [1]), new("countdown", "Countdown", "calendar_badge_plus", "Days until something you look forward to.", [0, 1]), new("year", "Year", "circle_grid_3x3_fill", "Every day of this year as a dot.", [1, 0]), new("memory", "Memory", "drop_fill", "How full the memory is. Shake it!", [0, 1]), new("system", "System", "speedometer", "How busy your PC is.", [0, 1]), new("network", "Network", "wifi", "What you download and upload right now.", [0, 1]), new("storage", "Storage", "tray_full_fill", "How full your drives are.", [0, 1]), new("screentime", "Screen Time", "hourglass", "Which apps you used today. Only this PC knows.", [0, 1]), new("battery", "Battery", "battery_100", "How full the battery is.", [0], () => Battery.Here)];
+        new("weather", "Weather", "cloud_sun_fill", "The weather now and in the days to come.", [0, 1, 2]), new("clock", "Clock", "clock_fill", "With hands or numbers. Right-click it to change how it looks.", [0, 1, 2]), new("world", "World Clock", "globe", "The time in four cities.", [1]), new("calendar", "Calendar", "calendar", "Today, and the month around it.", [0, 1]),
+        new("reminders", "Reminders", "list_bullet", "Things to do. Click a circle when something is done.", [0, 1, 2]), new("notes", "Notes", "square_pencil", "Click it and write.", [0, 1, 2]), new("timer", "Timer", "timer", "Rings when the time is up.", [0]), new("photos", "Photos", "photo_fill", "Your own pictures. Several take turns.", [0, 1, 2]), new("music", "Now Playing", "music_note", "What is playing, in any app.", [0, 1, 2]), new("record", "Record Player", "music_albums_fill", "Plays whatever you play. Put the arm on the record, or take it off.", [2, 0]), new("glassclock", "Glass Clock", "clock", "Large numbers, without a card. Right-click them to change how they look.", [1, 2]), new("countdown", "Countdown", "calendar_badge_plus", "Days until something you look forward to.", [0, 1]), new("year", "Year", "circle_grid_3x3_fill", "Every day of this year as a dot.", [1, 0]), new("memory", "Memory", "drop_fill", "How full the memory is. Shake it!", [0, 1]), new("system", "System", "speedometer", "How busy your PC is.", [0, 1]), new("network", "Network", "wifi", "What you download and upload right now.", [0, 1]), new("storage", "Storage", "tray_full_fill", "How full your drives are.", [0, 1]), new("screentime", "Screen Time", "hourglass", "Which apps you used today. Only this PC knows.", [0, 1]), new("battery", "Battery", "battery_100", "How full the battery is.", [0], () => Battery.Here)];
     sealed class Saved { public List<Placed> Widgets; public List<Todo> Todos = new(); } static Saved it = new(); static string File0 => Path.Combine(App.Home, "widgets.json"); static readonly JsonSerializerOptions how = new() { IncludeFields = true, WriteIndented = true };
-    public static readonly List<Widget> Shown = new(); public static List<Todo> Todos => it.Todos; static List<Placed> All => it.Widgets; const float Step = 90, EdgeX = 16, EdgeY = 14; static bool up; static int minute = -1, tick;
+    public static readonly List<Widget> Shown = new(); public static List<Todo> Todos => it.Todos; static List<Placed> All => it.Widgets; const float Step = 90, EdgeX = 16, EdgeY = 14, Gap = 16; static bool up; static int minute = -1, tick;
     public static bool Editing => Pop.Cur is Gallery;
     /// Whether the hand for the seconds runs. Not on battery and not during a game.
     public static bool Sweeping => !Shell.Gaming && !Shell.Playing && (!Battery.Here || Battery.Plugged);
@@ -55,29 +59,60 @@ static class Board
     static float Zoom(Mon m) => m.Z * Set.I.WidgetSize;
     /// Gives a widget a screen. It remembers the monitor, because the number changes when Windows counts the screens in another order. While two show the same, nobody knows which one is meant.
     static void Put(Placed p, List<Mon> l, int s) { var i = N.Ids(l[s].H); p.M = l[s]; if (i.Contains(p.On)) return; p.Screen = s; p.On = i.Count == 1 ? i[0] : ""; }
-    static bool Free(Placed p, float x, float y) { var (w, h) = Face.Sizes[p.Size]; return !All.Any(o => { if (o == p || o.M?.H != p.M.H) return false; var (ow, oh) = Face.Sizes[o.Size]; return x < o.L + ow + 12 && o.L < x + w + 12 && y < o.T + oh + 12 && o.T < y + h + 12; }); }
+    /// How much room a widget takes, in the units of X and Y.
+    static (float w, float h) Room(Placed p) { var (w, h) = Face.Sizes[p.Size]; return (w * p.S, h * p.S); }
+    /// How much larger than usual a widget can be on its screen.
+    public static float Most(Placed p) { var a = Shell.Area(p.M); var (w, h) = Face.Sizes[p.Size]; return Math.Max(.4f, Math.Min(a.W / w, a.H / h) / Zoom(p.M)); }
+    /// The place at which a widget is in the middle of its screen.
+    static (float x, float y) Middle(Placed p) { var a = Shell.Area(p.M); var r = p.M.R; var (w, h) = Room(p); float z = Zoom(p.M); return ((a.R - (r.L + r.R) / 2f) / z - w / 2, ((r.T + r.B) / 2f - a.T) / z - h / 2); }
+    static void Mark(Placed p) { var (x, y) = Middle(p); p.Mid = (Math.Abs(p.L - x) < .6f ? 1 : 0) | (Math.Abs(p.T - y) < .6f ? 2 : 0); }
+    static bool Free(Placed p, float x, float y, float gap = 2) { var (w, h) = Room(p); return !All.Any(o => { if (o == p || o.M?.H != p.M.H) return false; var (ow, oh) = Room(o); return x < o.L + ow + gap && o.L < x + w + gap && y < o.T + oh + gap && o.T < y + h + gap; }); }
     /// Finds the screen and the place of every widget. If a screen has become too small for some of them, they move only for as long as that lasts.
     static void Spread()
     {
         var l = Mons; var ids = l.Select(m => N.Ids(m.H)).ToList(); foreach (var p in All) { int s = p.On == "" ? -1 : ids.FindIndex(i => i.Contains(p.On)); p.M = s >= 0 ? l[s] : l.ElementAtOrDefault(p.Screen); p.L = float.NaN; if (p.On == "" && p.M != null && ids[p.Screen].Count == 1) { p.On = ids[p.Screen][0]; Save(); } }
-        var here = All.Where(p => p.M != null).ToList(); foreach (var p in here) { var (w, h) = Face.Sizes[p.Size]; var a = Shell.Area(p.M); float z = Zoom(p.M); if (p.X + w <= a.W / z && p.Y + h <= a.H / z && Free(p, p.X, p.Y)) (p.L, p.T) = (p.X, p.Y); } foreach (var p in here) if (float.IsNaN(p.L)) Fit(p);
+        var here = All.Where(p => p.M != null).ToList(); foreach (var p in here) p.S = Math.Min(p.Scale, Most(p)); foreach (var p in here) { var (x, y) = Kept(p); var (w, h) = Room(p); var a = Shell.Area(p.M); float z = Zoom(p.M); if (x >= 0 && y >= 0 && x + w <= a.W / z && y + h <= a.H / z && Free(p, x, y)) (p.L, p.T) = (x, y); } foreach (var p in here) if (float.IsNaN(p.L)) { var (x, y) = Kept(p); Lay(p, x, y); }
     }
-    /// The free place nearest to X, Y; fresh = the first free one, from the top right corner on.
-    static void Fit(Placed p, bool fresh = false)
+    /// Where it was put; in the middle stays in the middle, however large the screen is now.
+    static (float x, float y) Kept(Placed p) { var (x, y) = Middle(p); return ((p.Mid & 1) != 0 ? x : p.X, (p.Mid & 2) != 0 ? y : p.Y); }
+    /// Puts a widget here, or as near as there is room for it.
+    static void Lay(Placed p, float x, float y)
     {
-        var (w, h) = Face.Sizes[p.Size]; var a = Shell.Area(p.M); float z = Zoom(p.M), W = a.W / z, H = a.H / z, best = float.MaxValue, bx = Math.Clamp(p.X, 0, Math.Max(0, W - w)), by = Math.Clamp(p.Y, 0, Math.Max(0, H - h));
-        for (int i = 0; EdgeX + i * Step + w <= W - 4; i++) for (int j = 0; EdgeY + j * Step + h <= H - 4; j++) { float x = EdgeX + i * Step, y = EdgeY + j * Step, d = fresh ? i / 4 * 1e6f + j * 1e3f + i : (x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y); if (d < best && Free(p, x, y)) { best = d; bx = x; by = y; } } p.L = bx; p.T = by;
+        var (w, h) = Room(p); var a = Shell.Area(p.M); float z = Zoom(p.M); x = Math.Clamp(x, 0, Math.Max(0, a.W / z - w)); y = Math.Clamp(y, 0, Math.Max(0, a.H / z - h)); (p.L, p.T) = (x, y); if (!Free(p, x, y)) Fit(p, x, y);
+    }
+    /// The free place nearest to this one: beside another widget, above it or below it. fresh = the first free one, from the top right corner on.
+    static void Fit(Placed p, float px, float py, bool fresh = false)
+    {
+        var (w, h) = Room(p); var a = Shell.Area(p.M); float z = Zoom(p.M), W = a.W / z, H = a.H / z, best = float.MaxValue, bx = Math.Clamp(px, 0, Math.Max(0, W - w)), by = Math.Clamp(py, 0, Math.Max(0, H - h)); void Try(float x, float y, float d) { if (d < best && x >= 0 && y >= 0 && x + w <= W && y + h <= H && Free(p, x, y, 12)) { best = d; bx = x; by = y; } }
+        if (fresh) { for (int i = 0; EdgeX + i * Step + w <= W - 4; i++) for (int j = 0; EdgeY + j * Step + h <= H - 4; j++) Try(EdgeX + i * Step, EdgeY + j * Step, i / 4 * 1e6f + j * 1e3f + i); }
+        else { List<float> xs = [bx, EdgeX, W - w - EdgeX], ys = [by, EdgeY, H - h - EdgeY]; foreach (var o in All) { if (o == p || o.M?.H != p.M.H) continue; var (ow, oh) = Room(o); xs.AddRange([o.L - w - Gap, o.L, o.L + ow - w, o.L + ow + Gap]); ys.AddRange([o.T - h - Gap, o.T, o.T + oh - h, o.T + oh + Gap]); } foreach (float x in xs) foreach (float y in ys) Try(x, y, (x - px) * (x - px) + (y - py) * (y - py)); }
+        p.L = bx; p.T = by;
     }
     /// Where the window of a widget goes, from the corner of its screen.
-    public static (float x, float y) At(Mon m, Placed p) { var a = Shell.Area(m); float z = Zoom(m); return ((a.R - m.R.L) / z - p.L - Face.Sizes[p.Size].w - Widget.Pad, (a.T - m.R.T) / z + p.T - Widget.Pad); }
+    public static (float x, float y) At(Mon m, Placed p) { var a = Shell.Area(m); float z = Zoom(m); return (((a.R - m.R.L) / z - p.L) / p.S - Face.Sizes[p.Size].w - Widget.Pad, ((a.T - m.R.T) / z + p.T) / p.S - Widget.Pad); }
+    /// Where the middle of a widget comes to lie that is being moved, in pixels: the middle of the screen, its edges and the widgets beside it draw it near; everywhere else it stays under the mouse. lines: 1 = it is in the middle from side to side, 2 = from top to bottom.
+    public static (float x, float y, int lines) Snap(Placed p, Mon m, float cx, float cy)
+    {
+        var a = Shell.Area(m); var (w, h) = Room(p); float z = Zoom(m), x = cx, y = cy, dx = 9 * z, dy = 9 * z, gap = Gap * z, mx = (m.R.L + m.R.R) / 2f, my = (m.R.T + m.R.B) / 2f; w *= z / 2; h *= z / 2; void X(float at) { float d = MathF.Abs(at - cx); if (d < dx) (dx, x) = (d, at); } void Y(float at) { float d = MathF.Abs(at - cy); if (d < dy) (dy, y) = (d, at); }
+        X(a.L + EdgeX * z + w); X(a.R - EdgeX * z - w); Y(a.T + EdgeY * z + h); Y(a.B - EdgeY * z - h);
+        foreach (var o in All)
+        {
+            if (o == p || o.M?.H != m.H) continue; var (ow, oh) = Room(o); float r = a.R - o.L * z, l = r - ow * z, t = a.T + o.T * z, b = t + oh * z;
+            if (cy + h > t - 2 * gap && cy - h < b + 2 * gap) { X(l - gap - w); X(r + gap + w); Y(t + h); Y(b - h); Y((t + b) / 2); } if (cx + w > l - 2 * gap && cx - w < r + 2 * gap) { Y(t - gap - h); Y(b + gap + h); X(l + w); X(r - w); X((l + r) / 2); } // beside it, and above or below it
+        }
+        int lines = 0; if (MathF.Abs(cx - mx) < 14 * z) { x = mx; lines = 1; } if (MathF.Abs(cy - my) < 14 * z) { y = my; lines |= 2; } return (x, y, lines);
+    }
+    /// The screen at this place.
+    public static Mon On(float x, float y, Mon or) => Mons.Find(m => x >= m.R.L && x < m.R.R && y >= m.R.T && y < m.R.B) ?? or;
 
-    static void Make(Placed p, bool pop) { if (!Set.I.Widgets || p.M is not { } m) return; var w = new Widget(m, m with { Z = Zoom(m) }, p, pop); Shown.Add(w); if (Shell.Full(m.R)) return; w.Show(true); if (up) Raise(w); }
+    static void Make(Placed p, bool pop) { if (!Set.I.Widgets || p.M is not { } m) return; var w = new Widget(m, m with { Z = Zoom(m) * p.S }, p, pop); Shown.Add(w); if (Shell.Full(m.R)) return; w.Show(true); if (up) Raise(w); }
     /// Makes all widgets again; after a change that concerns all of them.
     public static void Build() { foreach (var w in Shown.ToArray()) w.Destroy(); Spread(); foreach (var p in All) Make(p, false); Wake(); }
     /// Starts what some widgets need all the time, and stops it once they are gone.
     static void Wake()
     {
-        static bool Round(Widget w) => w.P is { Kind: "clock", Size: 0 }; if (Shown.Any(Round)) App.Every("sweep", 33, () => { if (Sweeping) foreach (var w in Shown) if (Round(w)) w.Dirty = true; }); else App.Stop("sweep");
+        static bool Round(Widget w) => w.P is { Kind: "clock", Size: 0 } && Face.Ticks(w.P); static bool Counts(Widget w) => w.P.Kind is "clock" or "glassclock" && w.P.Size > 0 && Face.Ticks(w.P); if (Shown.Any(Round)) App.Every("sweep", 33, () => { if (Sweeping) foreach (var w in Shown) if (Round(w)) w.Dirty = true; }); else App.Stop("sweep");
+        static void Count() { foreach (var w in Shown) if (Counts(w)) w.Dirty = true; App.After("second", 1004 - DateTime.Now.Millisecond, Count); } if (Shown.Any(Counts)) Count(); else App.Stop("second");
         if (Set.I.Widgets && !App.Shots && Of("screentime").Count > 0) App.Every("spent", Spent.Step * 1000, Spent.Count); else App.Stop("spent"); Egg.Wind();
     }
     /// The dock or the bar takes another part of the screen.
@@ -88,15 +123,32 @@ static class Board
     public static Placed Add(string kind, int size, bool show = true)
     {
         var p = new Placed { Kind = kind, Size = size, Arg = kind == "world" ? Face.Cities : kind == "weather" ? All.FirstOrDefault(o => o.Kind == "weather" && o.Arg != "")?.Arg ?? "" : "" }; var l = Mons; Put(p, l, show && Pop.Cur is Gallery g ? Math.Max(0, l.FindIndex(q => q.R.Equals(g.On.R))) : 0);
-        Fit(p, true); (p.X, p.Y) = (p.L, p.T); All.Add(p); Save(); if (show) { Make(p, true); Wake(); } return p;
+        p.S = Math.Min(1, Most(p)); var c = Middle(p); if (kind == "glassclock" && Free(p, c.x, 90, 12)) (p.L, p.T) = (c.x, 90); else Fit(p, 0, 0, true); Keep(p); All.Add(p); Save(); if (show) { Make(p, true); Wake(); } return p;
     }
     public static void Remove(Widget w) { All.Remove(w.P); Save(); w.Leave(); Wake(); }
-    public static void Change(Placed p, Action<Placed> how, bool place = false) { var was = Face.Sizes[p.Size]; how(p); var now = Face.Sizes[p.Size]; if (place && p.M != null) { bool own = p.L == p.X && p.T == p.Y; Fit(p); if (own) (p.X, p.Y) = (p.L, p.T); } Save(); foreach (var w in Shown.Where(w => w.P == p).ToArray()) { w.Destroy(); Make(p, false); if (was != now && Shown.Count > 0) Shown[^1].Grow(MathF.Sqrt(was.w * was.h / (now.w * now.h))); } Wake(); }
-    /// Let go somewhere: it takes the nearest free place there, on whichever screen that is.
+    /// From now on this is its place.
+    static void Keep(Placed p) { (p.X, p.Y) = (p.L, p.T); Mark(p); }
+    /// place = its size may change with it. What stands in the middle grows from there, everything else from its top right corner.
+    public static void Change(Placed p, Action<Placed> how, bool place = false)
+    {
+        var was = Room(p); var k = p.M != null ? Kept(p) : default; bool own = Math.Abs(p.L - k.x) < 1 && Math.Abs(p.T - k.y) < 1; how(p); if (place && p.M != null) { p.S = Math.Min(p.Scale, Most(p)); var (x, y) = Kept(p); if (!own) (x, y) = (p.L, p.T); Lay(p, x, y); if (own) Keep(p); } var now = Room(p);
+        Save(); foreach (var w in Shown.Where(w => w.P == p).ToArray()) { w.Destroy(); Make(p, false); if (was != now && Shown.Count > 0) Shown[^1].Grow(MathF.Sqrt(was.w * was.h / (now.w * now.h))); } Wake();
+    }
+    /// The middle of this widget goes here, in pixels. Its window stays as it is until Renew.
+    public static void Settle(Placed p, float cx, float cy) { var a = Shell.Area(p.M); var (w, h) = Room(p); float z = Zoom(p.M); Lay(p, (a.R - cx) / z - w / 2, (cy - a.T) / z - h / 2); Keep(p); Save(); }
+    public static void Renew(Placed p) { foreach (var w in Shown.Where(w => w.P == p).ToArray()) w.Destroy(); Make(p, false); Wake(); }
+    /// Puts one widget in the middle of its screen: 1 = from side to side, 2 = from top to bottom.
+    static void Centre(Placed p, int way) { var (x, y) = Middle(p); Lay(p, (way & 1) != 0 ? x : p.L, (way & 2) != 0 ? y : p.T); Keep(p); Save(); foreach (var w in Shown) if (w.P == p) w.Place(true); }
+    /// Moves all widgets of a screen sideways together, until as much room is left of them as right of them.
+    static void Centre(Mon m)
+    {
+        var l = All.Where(p => p.M?.H == m.H).ToList(); var a = Shell.Area(m); float z = Zoom(m), from = l.Min(p => p.L), to = l.Max(p => p.L + Room(p).w), d = Math.Clamp((a.R - (m.R.L + m.R.R) / 2f) / z - (from + to) / 2, -from, Math.Max(-from, a.W / z - to)); foreach (var p in l) { p.L += d; Keep(p); } Save(); foreach (var w in Shown) w.Place(true);
+    }
+    /// Let go somewhere: it stays there, or takes the nearest free place if something else is there. On whichever screen that is.
     public static void Drop(Widget w, int x, int y)
     {
-        var p = w.P; var (ww, wh) = Face.Sizes[p.Size]; int cx = x + (int)(w.Z * (Widget.Pad + ww / 2)), cy = y + (int)(w.Z * (Widget.Pad + wh / 2)); var l = Mons; int s = l.FindIndex(m => cx >= m.R.L && cx < m.R.R && cy >= m.R.T && cy < m.R.B); if (s < 0) s = Math.Max(0, l.FindIndex(m => m.H == p.M.H)); bool other = l[s].H != p.M.H; Put(p, l, s); var a = Shell.Area(p.M); float z = Zoom(p.M);
-        p.X = (a.R - x) / z - Widget.Pad - ww; p.Y = (y - a.T) / z + Widget.Pad; Fit(p); (p.X, p.Y) = (p.L, p.T); Save(); if (other) Change(p, _ => { }); else w.Place(true);
+        var p = w.P; float cx = x + w.PW / 2f, cy = y + w.PH / 2f; var l = Mons; int s = l.FindIndex(m => cx >= m.R.L && cx < m.R.R && cy >= m.R.T && cy < m.R.B); if (s < 0) s = Math.Max(0, l.FindIndex(m => m.H == p.M.H)); bool other = l[s].H != p.M.H; Put(p, l, s); p.S = Math.Min(p.Scale, Most(p));
+        (cx, cy, _) = Snap(p, l[s], cx, cy); Settle(p, cx, cy); if (other) Change(p, _ => { }); else w.Place(true);
     }
 
     public static void Open(Placed p) { if (Shown.FirstOrDefault(w => w.P == p) is { } w) App.Post(() => new Paper(w.On, p, w.X + w.PW / 2, w.Y + w.PH / 2).Open()); }
@@ -113,13 +165,13 @@ static class Board
         var p = w.P; var l = new List<MI>(); var k = Kinds.First(k => k.Id == p.Kind);
         switch (p.Kind)
         {
-            case "weather": l.Add(new("Choose City…", () => PickCity(p))); break; case "clock": l.Add(new("Choose City…", () => PickCity(p))); l.Add(new("Time on This PC", () => Change(p, p => p.Arg = ""), Tick: p.Arg == "")); break;
+            case "weather": l.Add(new("Choose City…", () => PickCity(p))); break; case "clock": case "glassclock": l.Add(new("Edit Clock…", () => new Tailor(w).Open())); l.Add(null); l.Add(new("Choose City…", () => PickCity(p))); l.Add(new("Time on This PC", () => Change(p, p => p.Arg = ""), Tick: p.Arg == "")); break;
             case "world": { var c = City.List(p.Arg); l.Add(new("Add City…", () => PickCity(p, true), On: c.Count < 4)); if (c.Count > 1) foreach (var o in c) l.Add(new("Remove " + o.Name, () => Change(p, p => p.Arg = string.Join(";", c.Where(q => q != o).Select(q => q.Key))))); break; }
             case "photos": l.Add(new("Choose Photos…", () => PickPhotos(p))); if (p.Arg.Contains('|')) l.Add(new("Next Photo", () => w.Pics?.Next())); break; case "reminders": l.Add(new("New Reminder…", () => Write(p))); break; case "calendar": l.Clear(); break;
-            case "glassclock": l.Add(new("Choose City…", () => PickCity(p))); l.Add(new("Time on This PC", () => Change(p, p => p.Arg = ""), Tick: p.Arg == "")); break; case "countdown": l.Add(new("Edit…", () => Flip(p))); break;
+            case "countdown": l.Add(new("Edit…", () => Flip(p))); break;
             case "notes": l.Add(new("Edit…", () => Open(p))); break; case "timer": { var e = Egg.Of(p); foreach (int m in (int[])[1, 3, 5, 10, 15, 25, 45, 60, 90]) l.Add(new(Egg.Say(m * 60), () => Egg.Set(p, m * 60), Tick: e.Length == m * 60)); break; }
         }
-        if (l.Count > 0) l.Add(null); if (k.Sizes.Length > 1) { foreach (int s in k.Sizes) l.Add(new(Face.Names[s], () => Change(p, p => p.Size = s, true), Tick: s == p.Size)); l.Add(null); } if (p.Kind is not ("glassclock" or "photos")) { string[] n = ["Clear", "Frosted", "Solid"]; l.Add(new(p.Kind == "music" ? "Automatic" : "Like the Others", () => Style(-1), Tick: p.Style < 0)); for (int i = 0; i < 3; i++) { int j = i; l.Add(new(n[i], () => Style(j), Tick: p.Style == i)); } l.Add(null); void Style(int v) { p.Style = v; Save(); foreach (var o in Shown) if (o.P == p) o.Dirty = true; } } l.Add(new("Remove Widget", () => Remove(w))); l.Add(null); l.Add(new("Edit Widgets…", Edit)); return l;
+        if (l.Count > 0) l.Add(null); if (k.Sizes.Length > 1) { foreach (int s in k.Sizes) l.Add(new(Face.Names[s], () => Change(p, p => p.Size = s, true), Tick: s == p.Size)); l.Add(null); } if (p.Kind is not ("glassclock" or "photos")) { string[] n = ["Clear", "Frosted", "Solid"]; l.Add(new(p.Kind == "music" ? "Automatic" : "Like the Others", () => Style(-1), Tick: p.Style < 0)); for (int i = 0; i < 3; i++) { int j = i; l.Add(new(n[i], () => Style(j), Tick: p.Style == i)); } l.Add(null); void Style(int v) { p.Style = v; Save(); foreach (var o in Shown) if (o.P == p) o.Dirty = true; } } l.Add(new("Center Horizontally", () => Centre(p, 1))); l.Add(new("Center Vertically", () => Centre(p, 2))); if (All.Count(q => q.M?.H == p.M?.H) > 1) l.Add(new("Center All Widgets", () => Centre(p.M))); l.Add(null); l.Add(new("Remove Widget", () => Remove(w))); l.Add(null); l.Add(new("Edit Widgets…", Edit)); return l;
     }
     public static void Edit() { var m = Shell.Here; if (!Set.I.Widgets) { Set.I.Widgets = true; Set.Changed(); Build(); } Pop.Toggle("gallery", () => new Gallery(m)); }
 
@@ -137,16 +189,16 @@ static class Board
 
 sealed class Widget : Surface
 {
-    public const int Pad = 34; public readonly Placed P; public readonly Mon On; public Album Pics; readonly float w, h; bool leaving, moving, held; POINT grab, home; long inkAt; int looks; float ink = -1, dim;
+    public const int Pad = 34; public readonly Placed P; public readonly Mon On; public Album Pics; readonly float w, h; bool leaving, moving, held; POINT grab, home; long inkAt; int looks; float ink = -1, dim; (float at, float seen) px, py;
     public Widget(Mon on, Mon m, Placed p, bool pop) : base(m, Board.At(on, p).x, Board.At(on, p).y, Face.Sizes[p.Size].w + 2 * Pad, Face.Sizes[p.Size].h + 2 * Pad, true, title: "Widget", low: true)
     {
         P = p; On = on; (w, h) = Face.Sizes[p.Size]; home = new() { X = X, Y = Y }; if (pop) Kick("seen", 0); if (p.Kind == "photos" && p.Arg != "") Pics = new Album(p.Arg, () => Dirty = true); if (p.Kind == "countdown" && Face.Aim(p).pic is { Length: > 0 } pic) Pics = new Album(pic, () => Dirty = true);
     }
-    public override float Sigma => Set.I.WidgetStyle == 0 ? Look.Mix(4, 15, Set.I.Glass) : 14; public override RECT GlassZone => new() { L = SX(Pad), T = SY(Pad), R = SX(Pad + w), B = SY(Pad + h) };
-    public override void Destroy() { Board.Shown.Remove(this); Pics?.Free(); base.Destroy(); }
+    public override float Sigma => (P.Kind == "glassclock" ? 6 : Set.I.WidgetStyle == 0 ? Look.Mix(4, 15, Set.I.Glass) : 14) / P.S; public override int Mg => (int)MathF.Ceiling(G.M * Z / P.S); public override RECT GlassZone => new() { L = SX(Pad), T = SY(Pad), R = SX(Pad + w), B = SY(Pad + h) };
+    public override void Destroy() { if (moving) Guide.Set(null, 0); Board.Shown.Remove(this); Pics?.Free(); base.Destroy(); }
     (long, int, int) judged;
     /// The wallpaper or the place has changed since the colour of the text was chosen.
-    public bool Stale => judged != (Desk.Ground, X, Y) && Environment.TickCount64 > inkAt + Pause; int Pause => moving || looks < 3 ? 1500 : 5000;
+    public bool Stale => judged != (Desk.Ground, SX(Pad), SY(Pad)) && Environment.TickCount64 > inkAt + Pause; int Pause => moving || looks < 3 ? 1500 : 5000;
     public void Leave() { leaving = true; Dirty = true; }
     /// It had another size before, and goes from that to its own.
     public void Grow(float from) { Kick("size", from); Dirty = true; }
@@ -155,15 +207,21 @@ sealed class Widget : Surface
 
     protected override void Draw()
     {
-        var o = Set.I; Calm = false; if (Down || RUp) { if (!Board.Editing) Pop.Down(); held = Down && Over(Pad, Pad, w, h); } if (held && Held && !moving && !o.WidgetLock && Active != "minus" && Active?.StartsWith('!') != true && MathF.Max(MathF.Abs(DragX), MathF.Abs(DragY)) > 5) { moving = true; Active = "move"; N.GetCursorPos(out grab); grab.X -= X; grab.Y -= Y; }
-        if (moving) { if (Held) { N.GetCursorPos(out var c); if (c.X - grab.X != X || c.Y - grab.Y != Y) Move(c.X - grab.X, c.Y - grab.Y); } else { moving = held = false; looks = 0; Active = null; App.Post(() => Board.Drop(this, X, Y)); } } else if (!Held) { float gx = Ease("gx", 0, .34f, .85f), gy = Ease("gy", 0, .34f, .85f); int x = home.X + (int)MathF.Round(gx), y = home.Y + (int)MathF.Round(gy); if (Busy && (x != X || y != Y) || X != home.X && gx == 0 || Y != home.Y && gy == 0) Move(x, y); }
+        var o = Set.I; Calm = false; if (Down || RUp) { if (!Board.Editing) Pop.Down(); held = Down && Over(Pad, Pad, w, h); } if (held && Held && !moving && !o.WidgetLock && Active != "minus" && Active?.StartsWith('!') != true && MathF.Max(MathF.Abs(DragX), MathF.Abs(DragY)) > 5) { moving = true; Active = "move"; N.GetCursorPos(out grab); grab.X -= X; grab.Y -= Y; px = (float.NaN, X + PW / 2f); py = (float.NaN, Y + PH / 2f); }
+        if (moving) { if (Held) { N.GetCursorPos(out var c); float rx = c.X - grab.X + PW / 2f, ry = c.Y - grab.Y + PH / 2f; var m = Board.On(rx, ry, On); var (tx, ty, lines) = Board.Snap(P, m, rx, ry); Guide.Set(m, lines); int nx = (int)MathF.Round(Pull("mx", tx, tx == rx ? float.NaN : tx, ref px) - PW / 2f), ny = (int)MathF.Round(Pull("my", ty, ty == ry ? float.NaN : ty, ref py) - PH / 2f); if (nx != X || ny != Y) Move(nx, ny); } else { moving = held = false; looks = 0; Active = null; Guide.Set(null, 0); App.Post(() => Board.Drop(this, X, Y)); } } else if (!Held) { float gx = Ease("gx", 0, .34f, .85f), gy = Ease("gy", 0, .34f, .85f); int x = home.X + (int)MathF.Round(gx), y = home.Y + (int)MathF.Round(gy); if (Busy && (x != X || y != Y) || X != home.X && gx == 0 || Y != home.Y && gy == 0) Move(x, y); }
 
         float s = Ease("seen", leaving ? 0 : 1, leaving ? .24f : .42f, leaving ? 1 : .78f), lift = Ease("lift", moving, .2f); if (leaving && s < .02f) { App.Post(Destroy); return; } G.Alpha = Math.Clamp(s * 1.4f, 0, 1) * (1 - .45f * Ease("dim", o.WidgetDim && Shell.Front != null && !Board.Editing && MX < -9000, .4f)); float size = Ease("size", 1, .48f, .80f), press = Ease("press", Held && Active != null && Active[0] != '!' && !moving, .16f); if (size != 1) G.Zoom(size, Pad + w, Pad); else G.Zoom(.7f + .3f * s + .03f * lift - .03f * press, Pad + w / 2, Pad + h / 2);
-        var (glass, fill, fix) = Face.Plate(P, P.Style >= 0 ? P.Style : o.WidgetStyle, true); bool bare = P.Kind == "glassclock", mist = Face.Coloured(P); if (mist) fix = 1; long now = Environment.TickCount64;
-        var spot = (Desk.Ground, X, Y); if (fix >= 0) (ink, judged) = (fix, spot); else if (ink < 0 || judged != spot && now > inkAt + Pause && (moving || !App.Moving)) { judged = spot; inkAt = now; looks++; float l = Desk.Luma(SX(Pad), SY(Pad), w * Z, h * Z, true); ink = ink < 0 ? l > .66f ? 0 : 1 : ink > .5f ? l > .72f ? 0 : 1 : l < .58f ? 1 : 0; float d = Math.Clamp(ink > .5f ? (l - .22f) * .95f : (.92f - l) * 1.1f, 0, .42f); if (Math.Abs(d - dim) > .06f) dim = d; } float v = Ease("ink", ink, .5f); if (fix < 0) glass = glass with { Tint = new(v > .5f ? .04f : 1), TintA = Math.Min(.9f, glass.TintA + Ease("dim2", dim, .5f)) }; // the closer the desktop comes to the colour of the text, the more the glass holds against it
-        if (mist) { G.Box(Pad + 3, Pad + 5, w - 6, h, Face.R, Look.Gray(0, .22f)); Face.Mist(this, Pad, Pad, w, h); } else if (bare) { } else if (P.Kind != "photos" || Pics?.Pic == null) G.Glass(Pad, Pad, w, h, Face.R, glass); else G.Box(Pad + 3, Pad + 5, w - 6, h, Face.R, Look.Gray(0, .22f)); if (fill is { } f && !mist) G.Fall(Pad, Pad, w, h, Face.R, f.top, f.low); Face.Draw(this, P, new Pen(v), Pad, Pad, true, Pics);
+        Card(this, Pad, Pad, GlassZone, moving, false);
         float e = Ease("edit", Board.Editing && !leaving, .22f); if (e > .01f) { float cx = Pad + 7, cy = Pad + 7; G.Dot(cx, cy + 1, 12.5f * e, Look.Gray(0, .22f)); G.Dot(cx, cy, 12 * e, Look.Gray(.93f)); G.Line(cx - 5 * e, cy, cx + 5 * e, cy, Look.Gray(.15f), 2, true); if (Click("minus", cx - 13, cy - 13, 26, 26)) App.Post(() => Board.Remove(this)); }
         if (RUp) { int x = SX(MX), y = SY(MY); App.Post(() => Menu.Open(this, "widget", Board.Options(this), x, y, 2)); } float z = e > .5f ? 6 : 0; if (!Held) Zone(Pad - z, Pad - z, Pad + w, Pad + h);
+    }
+    /// Paints the widget at this place of a window: of its own, or of the one in which it is being changed. at = where that is on the screen, busy = it is being moved, rough = its size changes right now.
+    internal void Card(Surface s, float x, float y, RECT at, bool busy, bool rough)
+    {
+        var (w, h) = Face.Sizes[P.Size]; float round = Face.Round(P); var (glass, fill, fix) = Face.Plate(P, P.Style >= 0 ? P.Style : Set.I.WidgetStyle, true); bool bare = P.Kind == "glassclock", mist = Face.Coloured(P); if (mist) fix = 1; else if (bare) fix = -1; long now = Environment.TickCount64;
+        var spot = (Desk.Ground, at.L, at.T); if (fix >= 0) (ink, judged) = (fix, spot); else if (ink < 0 || judged != spot && now > inkAt + Pause && (busy || !App.Moving)) { judged = spot; inkAt = now; looks++; float l = Desk.Luma(at.L, at.T, at.W, at.H, true); ink = ink < 0 ? l > .66f ? 0 : 1 : ink > .5f ? l > .72f ? 0 : 1 : l < .58f ? 1 : 0; float d = Math.Clamp(ink > .5f ? (l - .22f) * .95f : (.92f - l) * 1.1f, 0, .42f); if (Math.Abs(d - dim) > .06f) dim = d; }
+        float v = s.Ease("ink", ink, .5f), firm = fix < 0 ? s.Ease("dim2", dim, .5f) : 0; if (fix < 0) glass = glass with { Tint = new(v > .5f ? .04f : 1), TintA = Math.Min(.9f, glass.TintA + firm) }; // the closer the desktop comes to the colour of the text, the more the glass holds against it
+        if (mist) { G.Box(x + 3, y + 5, w - 6, h, round, Look.Gray(0, .22f)); Face.Mist(s, x, y, w, h); } else if (bare) { } else if (P.Kind != "photos" || Pics?.Pic == null) G.Glass(x, y, w, h, round, glass); else G.Box(x + 3, y + 5, w - 6, h, round, Look.Gray(0, .22f)); if (fill is { } f && !mist) G.Fall(x, y, w, h, round, f.top, f.low); Face.Draw(s, P, new Pen(v), x, y, true, Pics, firm, rough);
     }
 }
 
