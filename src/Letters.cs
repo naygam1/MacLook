@@ -12,24 +12,32 @@ static unsafe partial class G
 {
     /// The letters a clock can have. Fat = a round line this thick around them (they are 100 high) makes their ends round. No font = the numbers of an old alarm clock.
     public static readonly (string Name, string Font, int Weight, bool Narrow, float Fat)[] Types = [("Elegant", "Sitka Display|Sitka Banner|Cambria|Georgia", 600, false, 0), ("Modern", "", 600, false, 0), ("Rounded", "", 300, false, 9), ("Thin", "", 200, false, 0), ("Heavy", "", 900, false, 0), ("Tall", "Bahnschrift|Impact", 600, true, 0), ("Classic", "Times New Roman", 700, false, 0), ("Typed", "Courier New", 700, false, 0), ("Script", "Segoe Print|Comic Sans MS", 700, false, 0), ("Digital", null, 0, false, 0)];
-    public const int Thin = 3, Classic = 6, Soft = 2;
+    public const int Soft = 2, Thin = 3, Classic = 6, Script = 8;
     /// One letter, 1 high and with its middle at height 0: where one begins and ceases to see it, and how far it is to the next one.
-    sealed record Sign(ID2D1Geometry Shape, float L, float R, float Wide); static readonly Dictionary<(int, char), Sign> signs = new(); static readonly (float size, float mid)[] heights = new (float, float)[Types.Length];
+    sealed record Sign(ID2D1Geometry Shape, float L, float R, float T, float B, float Wide); static readonly Dictionary<(int, char), Sign> signs = new(); static readonly (float size, float mid)[] heights = new (float, float)[Types.Length];
 
     static Sign Of(int type, char c)
     {
         if (signs.TryGetValue((type, c), out var s)) return s;
-        if (Types[type].Font == null) { var d = Segments(c); var b = d.GetBounds(); return signs[(type, c)] = new(d, b.Left, b.Right, c == ':' ? .30f : .74f); }
-        if (heights[type].size == 0) { float t = 0, o = 0; for (char n = '0'; n <= '9'; n++) { using var g = Outline(type, n, out _); var b = g.GetBounds(); t += b.Top / 10; o += b.Bottom / 10; } heights[type] = (o - t, (t + o) / 2); } // an average number is 1 high
-        var (size, mid) = heights[type]; var shape = Outline(type, c, out float wide); var box = shape.GetBounds(); if (c == ':') mid = (box.Top + box.Bottom) / 2; // fonts put its dots low, for small letters
-        return signs[(type, c)] = new(f2.CreateTransformedGeometry(shape, Matrix3x2.CreateTranslation(0, -mid) * Matrix3x2.CreateScale(1 / size)), box.Left / size, box.Right / size, wide / size);
+        if (Types[type].Font == null) { var d = Segments(c); var b = d.GetBounds(); return signs[(type, c)] = new(d, b.Left, b.Right, b.Top, b.Bottom, c == ':' ? .30f : .74f); }
+        if (heights[type].size == 0) { float t = 0, o = 0; for (char n = '0'; n <= '9'; n++) { var b = Outline(type, n).g.GetBounds(); t += b.Top / 10; o += b.Bottom / 10; } heights[type] = (o - t, (t + o) / 2); } // an average number is 1 high
+        var (size, mid) = heights[type]; var (shape, wide) = Outline(type, c); var box = shape.GetBounds(); if (c == ':') mid = (box.Top + box.Bottom) / 2; // fonts put its dots low, for small letters
+        return signs[(type, c)] = new(f2.CreateTransformedGeometry(shape, Matrix3x2.CreateTranslation(0, -mid) * Matrix3x2.CreateScale(1 / size)), box.Left / size, box.Right / size, (box.Top - mid) / size, (box.Bottom - mid) / size, wide / size);
     }
-    static ID2D1PathGeometry Outline(int type, char c, out float wide)
+    static IDWriteTextLayout Lay(int type, char c)
     {
-        var (_, font, weight, narrow, fat) = Types[type]; var from = fonts; var name = "Inter"; if (font != "") { from = dw.GetSystemFontCollection(false); name = font.Split('|').FirstOrDefault(n => from.FindFamilyName(n, out _)) ?? "Times New Roman"; }
-        using var f = dw.CreateTextFormat(name, from, (FontWeight)weight, FontStyle.Normal, narrow ? FontStretch.Condensed : FontStretch.Normal, 100, "en-us"); using var l = dw.CreateTextLayout(c.ToString(), f, 4000, 400); using (var even = dw.CreateTypography()) { even.AddFontFeature(new FontFeature { NameTag = FontFeatureTag.LiningFigures, Parameter = 1 }); l.SetTypography(even, new TextRange(0, 1)); } // all numbers of the same height
-        var g = f2.CreatePathGeometry(); using (var to = g.Open()) { using var pen = new Tracer(to); l.Draw(0, pen, 0, 0); to.Close(); } wide = l.Metrics.WidthIncludingTrailingWhitespace + fat; if (fat == 0) return g;
-        using var line = f2.CreatePathGeometry(); using (var to = line.Open()) { g.Widen(fat, soft, null, .02f, to); to.Close(); } var all = f2.CreatePathGeometry(); using (var to = all.Open()) { g.CombineWithGeometry(line, CombineMode.Union, null, .02f, to); to.Close(); } g.Dispose(); return all;
+        var (_, font, weight, narrow, _) = Types[type]; var from = fonts; var name = "Inter"; if (font != "") { from = dw.GetSystemFontCollection(false); name = font.Split('|').FirstOrDefault(n => from.FindFamilyName(n, out _)) ?? "Times New Roman"; }
+        using var f = dw.CreateTextFormat(name, from, (FontWeight)weight, FontStyle.Normal, narrow ? FontStretch.Condensed : FontStretch.Normal, 100, "en-us"); var l = dw.CreateTextLayout(c.ToString(), f, 4000, 400); using (var even = dw.CreateTypography()) { even.AddFontFeature(new FontFeature { NameTag = FontFeatureTag.LiningFigures, Parameter = 1 }); l.SetTypography(even, new TextRange(0, 1)); } return l; // all numbers of the same height
+    }
+    /// Gets the letters of the clocks ready in quiet moments: Windows needs a while the first time it opens a font, and the panel would come late.
+    public static void Prepare() => Task.Run(() => { try { for (int i = 0; i < Types.Length; i++) if (Types[i].Font != null) { using var l = Lay(i, '0'); _ = l.Metrics; _ = l.OverhangMetrics; } } catch (Exception e) { App.Log(e); } App.Post(() => Next(0)); });
+    static void Next(int i) { const string all = "0123456789:"; if (i >= Types.Length * all.Length) return; if (!App.Moving) { if (Types[i / all.Length].Font != null) Outline(i / all.Length, all[i % all.Length]); i++; } App.After("letters", 15, () => Next(i)); }
+    static readonly Dictionary<(int, char), (ID2D1Geometry g, float wide)> outlines = new();
+    static (ID2D1Geometry g, float wide) Outline(int type, char c)
+    {
+        if (outlines.TryGetValue((type, c), out var was)) return was; float fat = Types[type].Fat; using var l = Lay(type, c);
+        var g = f2.CreatePathGeometry(); using (var to = g.Open()) { using var pen = new Tracer(to); l.Draw(0, pen, 0, 0); to.Close(); } float wide = l.Metrics.WidthIncludingTrailingWhitespace + fat; if (fat == 0) return outlines[(type, c)] = (g, wide);
+        using var line = f2.CreatePathGeometry(); using (var to = line.Open()) { g.Widen(fat, soft, null, .02f, to); to.Close(); } var all = f2.CreatePathGeometry(); using (var to = all.Open()) { g.CombineWithGeometry(line, CombineMode.Union, null, .02f, to); to.Close(); } g.Dispose(); return outlines[(type, c)] = (all, wide);
     }
     /// Takes the outlines of letters instead of painting them.
     sealed class Tracer(ID2D1SimplifiedGeometrySink to) : TextRendererBase
@@ -61,7 +69,7 @@ static unsafe partial class G
     /// Numbers h high; the middle of what one sees of them is at x, y. turn = they are turned around it.
     public static void Letters(string s, int type, float x, float y, float h, Color4 c, bool still = false, float turn = 0)
     {
-        var l = new List<(Sign s, float at)>(); var (a, b) = Line(s, type, still, l); var d = Flat(); var ink = Br(c); foreach (var (g, at) in l) { d.Transform = Matrix3x2.CreateTranslation(at - (a + b) / 2, 0) * Matrix3x2.CreateScale(h) * Matrix3x2.CreateRotation(turn) * Matrix3x2.CreateTranslation(x, y) * How; d.FillGeometry(g.Shape, ink); } d.Transform = How;
+        var l = new List<(Sign s, float at)>(); var (a, b) = Line(s, type, still, l); float up = type == Script && !still ? (l.Min(o => o.s.T) + l.Max(o => o.s.B)) / 2 : 0; /* numbers as if by hand do not all stand on one line */ var d = Flat(); var ink = Br(c); foreach (var (g, at) in l) { d.Transform = Matrix3x2.CreateTranslation(at - (a + b) / 2, -up) * Matrix3x2.CreateScale(h) * Matrix3x2.CreateRotation(turn) * Matrix3x2.CreateTranslation(x, y) * How; d.FillGeometry(g.Shape, ink); } d.Transform = How;
     }
     /// Text with the middle of what one sees of it at x.
     public static void Middle(string s, float x, float y, float size, Color4 c, int weight) { var (l, _, h) = Lay(s, size, weight, 0); var o = l.OverhangMetrics; Flat().DrawTextLayout(new Vector2(x - (4000 + o.Right - o.Left) / 2, y - h / 2), l, Br(c), DrawTextOptions.None); }

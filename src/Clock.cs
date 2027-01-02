@@ -61,10 +61,11 @@ static partial class Face
 /// A line through the middle of the screen, as long as a widget that is being moved stands there.
 sealed class Guide : Surface
 {
-    static readonly Guide[] two = new Guide[2]; readonly Mon m; readonly bool tall; bool on, done;
+    static readonly Guide[] two = new Guide[2]; static (IntPtr, int) last; readonly Mon m; readonly bool tall; bool on, done;
     Guide(Mon m, bool tall) : base(m, tall ? m.Wd / 2 - 4 : 0, tall ? 0 : m.Hg / 2 - 4, tall ? 8 : m.Wd, tall ? m.Hg : 8, false, low: true) { this.m = m; this.tall = tall; }
     /// lines: 1 = the one from top to bottom, 2 = the one from side to side. No screen = the widget was let go.
-    public static void Set(Mon m, int lines)
+    public static void Set(Mon m, int lines) { var now = (m?.H ?? 0, lines); if (now == last) return; last = now; App.Post(() => Set0(m, lines)); } // later, because the widget that asks is just being drawn, and only one window can be drawn at a time
+    static void Set0(Mon m, int lines)
     {
         for (int i = 0; i < 2; i++) { var g = two[i]; if (g != null && (m == null || g.m.H != m.H)) { g.done = g.Dirty = true; two[i] = g = null; } if (m == null) continue; if (g == null) { two[i] = g = new Guide(m, i == 0); g.Show(true); } bool want = (lines >> i & 1) != 0; if (g.on != want) { g.on = want; g.Dirty = true; } }
     }

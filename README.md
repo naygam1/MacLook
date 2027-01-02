@@ -17,9 +17,13 @@ center and a search that finds everything. One small program, and when you turn 
 - **Search:** finds apps, files, settings and actions such as "lock screen".
 - **Control center:** dark mode, music, brightness, sound, focus, microphone, screenshots and screen recording with sound.
 - **Widgets:** weather, clocks, calendar, reminders, notes, timer, photos, countdown, music in the colors of its cover, system, network, storage, screen time and more. Put the arm on the **record player** and it plays. Shake the **memory** and it sloshes. Click the **countdown** and it turns around. Click a stack of **photos** and it fans out. To add some, click the time at the top right, then **Edit Widgets**.
+- **Clocks:** right-click one to choose its numbers or its dial, color, size and layout. You see every change on the clock itself.
+- **Your own order:** every widget stays where you drop it. A thin line shows when it stands exactly in the middle of the screen.
 - **Settings:** change the glass, colors, icons, sizes and shortcuts.
 
 ![Widgets: record player, music, memory, countdown, weather, year, glass clock, system and photos](docs/widgets.jpg)
+
+![A large glass clock while it is being changed](docs/clock.jpg)
 
 ![The island, opened by the mouse](docs/island.jpg)
 
