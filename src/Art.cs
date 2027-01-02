@@ -26,7 +26,17 @@ sealed class Art
         return a;
     }
     public static void Forget(string name) { foreach (var k in all.Keys.Where(k => k.Contains(@"\" + name + ".png")).ToList()) all.Remove(k); }
-    public static Art From(Stream s) { var a = new Art(); using var b = new Bitmap(s); a.Kind = 1; a.px = Middle(b, out a.n); a.Fit(); return a; }
+    /// The colours of a picture that was read with From.
+    public (uint accent, uint tone)? Colours; /* and only its colours, without any shapes */ public Tex Mist; uint[] soft;
+    public static Art From(Stream s) { var a = new Art(); using var b = new Bitmap(s); a.Kind = 1; a.px = Middle(b, out a.n); a.Fit(); a.Colours = Themes.Colours(MemoryMarshal.AsBytes(a.px.AsSpan())); a.soft = Blurred(a.px, a.n); return a; }
+    const int Few = 40;
+    /// 40 x 40 pixels, blurred three times over a third of the picture.
+    static uint[] Blurred(uint[] px, int n)
+    {
+        var v = new Vector3[Few * Few]; var c = new int[Few * Few]; for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { int i = y * Few / n * Few + x * Few / n; uint p = px[y * n + x]; v[i] += new Vector3(p >> 16 & 255, p >> 8 & 255, p & 255); c[i]++; } for (int i = 0; i < v.Length; i++) v[i] /= Math.Max(1, c[i]);
+        for (int pass = 0; pass < 6; pass++) { var o = new Vector3[v.Length]; bool across = pass % 2 == 0; for (int y = 0; y < Few; y++) for (int x = 0; x < Few; x++) { var sum = Vector3.Zero; for (int d = -6; d <= 6; d++) sum += across ? v[y * Few + Math.Clamp(x + d, 0, Few - 1)] : v[Math.Clamp(y + d, 0, Few - 1) * Few + x]; o[y * Few + x] = sum / 13; } v = o; }
+        return v.Select(q => { float l = q.X * .3f + q.Y * .59f + q.Z * .11f; q = Vector3.Clamp((q - new Vector3(l)) * 1.35f + new Vector3(Math.Min(l, 150)), Vector3.Zero, new(255)); return 0xFF000000 | (uint)q.X << 16 | (uint)q.Y << 8 | (uint)q.Z; }).ToArray(); // a little stronger, and never so bright that white text is lost on it
+    }
     /// Halves a picture that is much larger than it is ever shown, which is 150 points in a dock at its largest.
     void Fit()
     {
@@ -40,8 +50,8 @@ sealed class Art
             px = p; mask = q; n = h;
         }
     }
-    public void Upload() { if (px == null) return; Pic = G.Picture(px, n, n); if (mask != null) Mask = G.Picture(mask, n, n, Format.R8_UNorm); px = null; mask = null; foreach (var s in Surface.All) s.Dirty = true; App.After("tidy", 3000, Names.Sweep); }
-    public void Free() { Pic?.Dispose(); Mask?.Dispose(); Pic = Mask = null; }
+    public void Upload() { if (px == null) return; Pic = G.Picture(px, n, n); if (mask != null) Mask = G.Picture(mask, n, n, Format.R8_UNorm); px = null; mask = null; if (soft != null) { Mist = G.Picture(soft, Few, Few); soft = null; } foreach (var s in Surface.All) s.Dirty = true; App.After("tidy", 3000, Names.Sweep); }
+    public void Free() { Pic?.Dispose(); Mask?.Dispose(); Mist?.Dispose(); Pic = Mask = Mist = null; }
 
     static unsafe uint[] Pixels(Bitmap b, Rectangle r)
     {

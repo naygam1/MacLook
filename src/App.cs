@@ -13,13 +13,17 @@ sealed class Set
 {
     public static Set I = new(); static string File0 => Path.Combine(App.Home, "settings.json"); static readonly JsonSerializerOptions how = new() { IncludeFields = true, WriteIndented = true };
     // look
-    public bool AutoDark; public float Glass = .28f; public uint Accent = 0x007AFF; public IconLook Icons = new(0); public float IconRound = .225f; public Dictionary<string, IconLook> Own = new();
+    public bool AutoDark; public float Glass = .28f; public uint Accent = 0x007AFF; public IconLook Icons = new(0); public float IconRound = .225f; public uint Tone; public bool Hearts, Follow; // Tone = the colour that lies in all surfaces, Follow = the colours go with the wallpaper
+    public List<Theme> Mine = new(); public int Parts = 15; public List<string> Walls = new(); public int WallEvery = 60, WallAt; public bool WallAll; // themes: his own, what a click takes, and the wallpapers that are on now
+    public Dictionary<string, IconLook> Own = new();
     // dock
-    public float DockSize = 48, DockGap = .28f, DockMag = 78, DockEdge = 5, DockRound = .36f; public bool Magnify = true, DockHide, Genie = true, Jump = true, Dots = true, Labels = true, ShowTrash = true, ShowApps = true; public int Side; public uint DockTint; public HashSet<string> Alone = new(); // programs that never have more than one window
+    public float DockSize = 48, DockGap = .28f, DockMag = 78, DockEdge = 5, DockRound = .36f; public bool Magnify = true, DockHide, Genie = true, Jump = true, Dots = true, Labels = true, ShowTrash = true, ShowApps = true, Badges = true, Tiles; public int Side; public uint DockTint; public HashSet<string> Alone = new(); // programs that never have more than one window
     // bar
-    public float BarSize = 30; public int BarBack = 1; public bool BarHide, Titles = true, AllTray, Lang = true, Search = true, Center = true, Weekday = true, Date = true, H24, Seconds;
+    public float BarSize = 30; public int BarBack = 1; public bool BarHide, Titles = true, Privacy = true, AllTray, Lang = true, Search = true, Center = true, Weekday = true, Date = true, H24, Seconds;
     // control center
     public bool Media = true, Focus = true, DarkMode = true, Display = true, Sound = true, Speakers = true, Mic = true, Screenshot = true, Recording = true;
+    // island: 0 an island, 1 a notch that hangs from the edge, 2 none. Buddy = the little figure of the skin
+    public int Isle; public bool IsleMusic = true, IsleTimer = true, IsleFiles = true, IsleNotes, IsleFilm = true, Buddy = true;
     // general
     public bool SecondBar = true; public float Zoom = 1; public bool? Startup; // whether it starts with Windows, also once it has been turned off and is started again
     // widgets
@@ -42,6 +46,7 @@ sealed class Set
 static unsafe class App
 {
     public static readonly string Home = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."));
+    public static string Name => Skin.I.Name;
     /// Trial = only draw it: the Windows taskbar, the window area and the startup list stay untouched. Shots = draw to files, nothing on screen.
     public static bool Trial, Shots;
     /// The graphics card was lost while windows were copied live, so this time it goes without.
@@ -65,22 +70,22 @@ static unsafe class App
     sealed class Main1 : SynchronizationContext { public override void Post(SendOrPostCallback d, object s) => App.Post(() => d(s)); }
 
     /// Something glides on the screen. Jobs that can wait do so until it has come to rest.
-    public static bool Moving { get; private set; } static bool drew; static int spin;
+    public static bool Moving { get; private set; } static bool drew, calm; static int spin;
     /// One turn: messages, timers, new pictures, drawing. Returns true while something moves.
     public static bool Turn()
     {
         Pace.Begin(); while (N.PeekMessageW(out var m, 0, 0, 0, 1)) { if (m.m == 0x312 && m.h == 0) { Try(() => HotKeys.Hit((int)m.w)); continue; } N.TranslateMessage(ref m); N.DispatchMessageW(ref m); }
         Pace.Lap("messages"); for (int n = posts.Count; n > 0 && posts.TryDequeue(out var a); n--) { Try(a); if (Pace.On) Pace.Lap("post " + a.Method.Name); }
         long now = Environment.TickCount64; foreach (var (id, t) in timers.Where(t => t.Value.due <= now).ToList()) { if (t.every > 0) timers[id] = (now + t.every, t.every, t.act); else timers.Remove(id); Try(t.act); if (Pace.On) Pace.Lap("timer " + id); }
-        Try(Desk.Poll); Pace.Lap("pictures of windows"); bool busy = false; drew = false; var l = Surface.All.ToArray(); int spare = Moving ? 2 : 99; spin++; // while something moves, only two others per turn get the new picture of the wallpaper behind their glass
-        for (int i = 0; i < l.Length; i++) if (l[(i + spin) % l.Length] is { Visible: true, Covered: false } s && (s.Dirty || s.Busy || s.Behind && spare-- > 0)) { s.Render(); drew = true; busy |= s.Busy; }
+        Try(Desk.Poll); Pace.Lap("pictures of windows"); bool busy = false; drew = calm = false; var l = Surface.All.ToArray(); int spare = Moving ? 2 : 99; spin++; // while something moves, only two others per turn get the new picture of the wallpaper behind their glass
+        for (int i = 0; i < l.Length; i++) if (l[(i + spin) % l.Length] is { Visible: true, Covered: false } s) { if (s.Dirty || s.Busy || s.Calm && now >= s.Next || s.Behind && spare-- > 0) { s.Render(); s.Next = now + 14; drew = true; busy |= s.Busy; } calm |= s.Calm; }
         Moving = busy; return busy;
     }
     static void Run()
     {
         while (!quit)
         {
-            bool busy = Turn(); Pace.End(busy); if (busy || drew || Desk.Swift) { N.DCompositionWaitForCompositorClock(0, 0, 50); continue; } // never more than one picture for each one the screen shows, however often the mouse reports
+            bool busy = Turn(); Pace.End(busy); if (busy || drew || calm || Desk.Swift) { N.DCompositionWaitForCompositorClock(0, 0, 50); continue; } // never more than one picture for each one the screen shows, however often the mouse reports
             long next = timers.Count == 0 ? 1000 : Math.Clamp(timers.Values.Min(t => t.due) - Environment.TickCount64, 0, 1000); if (Desk.Following) next = Math.Min(next, Shell.Playing ? 100 : 16);
             if (posts.IsEmpty) { var h = wakeH; N.MsgWaitForMultipleObjectsEx(1, &h, (uint)next, 0x4FF, 4); }
         }
@@ -94,16 +99,16 @@ static unsafe class App
         if (cmd == "--guard") return Guard(int.Parse(a[1]));
         if (cmd == "--quit") { if (EventWaitHandle.TryOpenExisting("MacLook.quit", out var q)) q.Set(); return 0; }
         SetProcessDpiAwareness(2); if (cmd == "--film") return Task.Run(() => Film.Work(IntPtr.Parse(a[1]), int.Parse(a[2]), a[3])).Result; 
-        if (Environment.OSVersion.Version.Build < 26100) { System.Windows.Forms.MessageBox.Show("Mac Look needs Windows 11, version 24H2 or newer.\nYou can get it in the Windows settings, under Windows Update.", "Mac Look"); return 1; }
+        if (Environment.OSVersion.Version.Build < 26100) { System.Windows.Forms.MessageBox.Show(Name + " needs Windows 11, version 24H2 or newer.\nYou can get it in the Windows settings, under Windows Update.", Name); return 1; }
         SynchronizationContext.SetSynchronizationContext(new Main1()); Trial = cmd is "--trial" or "--shot"; Shots = cmd == "--shot"; Calm = cmd == "--calm"; Set.Load(); Look.Dark = Hw.Dark;
         if (Shots) { try { G.Start(); Desk.Start(); Shoot.Run(a[1], a.Skip(2).ToArray()); return 0; } catch (Exception e) { File.WriteAllText(Path.Combine(a[1], "error.txt"), e.ToString()); return 1; } }
         Log("started " + cmd); using var one = new Mutex(false, "MacLook.main"); try { if (!one.WaitOne(5000)) return 1; } catch (AbandonedMutexException) { }
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log(e.ExceptionObject);
         using var quitEv = new EventWaitHandle(false, EventResetMode.AutoReset, "MacLook.quit"); ThreadPool.RegisterWaitForSingleObject(quitEv, (_, _) => Quit(), null, -1, true);
         if (!Trial) { Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--guard " + Environment.ProcessId) { UseShellExecute = false }); Taskbar.Hide(); } // if this program ever crashes or freezes, the guard copy brings the Windows taskbar back and starts it again
-        string bad = null; try { G.Start(); Log($"version {FileVersionInfo.GetVersionInfo(Environment.ProcessPath).ProductVersion}, Windows {Environment.OSVersion.Version.Build}.{Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "UBR", 0)}, {G.Card}, screens: {Shell.Screens(N.Monitors())}"); Desk.Start(); Shell.Start(); if (!Trial) { Links(); Set.I.Startup ??= Startup; if (Startup != Set.I.Startup) Startup = Set.I.Startup.Value; } After("warm", 700, () => { Pace.Warm(); Center.Prime(); Notes.Read(); }); Run(); } catch (Exception e) { Log(e); bad = e.Message; }
+        string bad = null; try { G.Start(); Log($"version {FileVersionInfo.GetVersionInfo(Environment.ProcessPath).ProductVersion}, Windows {Environment.OSVersion.Version.Build}.{Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "UBR", 0)}, {G.Card}, screens: {Shell.Screens(N.Monitors())}"); Desk.Start(); Shell.Start(); if (!Trial) { Links(); Set.I.Startup ??= Startup; if (Startup != Set.I.Startup) Startup = Set.I.Startup.Value; } After("warm", 700, () => { Pace.Warm(); Center.Prime(); Notes.Read(); MacLook.Themes.Wind(); }); Run(); } catch (Exception e) { Log(e); bad = e.Message; }
         Film.Quit(); Stage.Stop();
-        foreach (var s in Surface.All.ToArray()) s.Destroy(); Tray.Stop(); Lids.Stop(); Desk.Stop(); if (!Trial && !again) Taskbar.Restore(); one.ReleaseMutex(); if (again) Next(); if (bad != null) System.Windows.Forms.MessageBox.Show("Mac Look had to stop:\n" + bad + "\n\nMore is in " + Path.Combine(Home, "log.txt"), "Mac Look"); return 0;
+        foreach (var s in Surface.All.ToArray()) s.Destroy(); Tray.Stop(); Lids.Stop(); Desk.Stop(); if (!Trial && !again) Taskbar.Restore(); one.ReleaseMutex(); if (again) Next(); if (bad != null) System.Windows.Forms.MessageBox.Show(Name + " had to stop:\n" + bad + "\n\nMore is in " + Path.Combine(Home, "log.txt"), Name); return 0;
     }
     static bool again;
     /// Starts the next copy and waits until it is there: the guard would take a gap for a crash and bring the Windows taskbar back.
@@ -128,8 +133,8 @@ static unsafe class App
     /// The first start puts it in the startup list and in the Start menu; after that the switch in the settings decides.
     static void Links()
     {
-        var link = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Mac Look.lnk"); if (File.Exists(link)) return; Startup = true;
-        dynamic s = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); var l = s.CreateShortcut(link); l.TargetPath = Environment.ProcessPath; l.Description = "Turns the Mac look on"; l.Save();
+        var link = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Name + ".lnk"); if (File.Exists(link)) return; Startup = true;
+        dynamic s = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); var l = s.CreateShortcut(link); l.TargetPath = Environment.ProcessPath; l.Description = "Turns the Mac look on"; l.Save(); var old = Path.Combine(Path.GetDirectoryName(link), "Mac Look.lnk"); if (Skin.Here && File.Exists(old) && string.Equals((string)s.CreateShortcut(old).TargetPath, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) File.Delete(old); // it had that name before it got the skin
     }
 }
 
@@ -172,17 +177,17 @@ static class Shell
 
     public static void Start()
     {
-        mons = N.Monitors(); _ = new Genie(new RECT { L = mons.Min(m => m.R.L), T = mons.Min(m => m.R.T), R = mons.Max(m => m.R.R), B = mons.Max(m => m.R.B) }); // before the dock, so it is drawn before it
+        Look.Glide(); mons = N.Monitors(); _ = new Genie(new RECT { L = mons.Min(m => m.R.L), T = mons.Min(m => m.R.T), R = mons.Max(m => m.R.R), B = mons.Max(m => m.R.B) }); // before the dock, so it is drawn before it
         Build(); foreach (var m in mons) _ = new Lights(m); Lids.Start(); Board.Load(); Board.Build(); if (Set.I.Stage) Stage.Start(); hook = (_, _, h, _, _, _, _) => App.Post(() => Focus(h)); // only noted here: Windows also calls this in the middle of something else
         N.SetWinEventHook(3, 3, 0, hook, 0, 0, 2); Focus(N.GetForegroundWindow()); if (!App.Trial) Tray.Start();
-        HotKeys.Update(); MacLook.Corners.Update(); App.Every("tick", 400, Tick); App.Every("search", 100, () => { if (!gaming && (!Playing || ++slow % 5 == 0)) Desk.Search(); }); App.After("genie", 2500, Genie.Practice); App.After("apps", 8000, Catalog.Load); if (Set.I.Display) App.After("lamps", 5000, Lamp.Find);
+        HotKeys.Update(); MacLook.Corners.Update(); MacLook.Badges.Start(); Notes.Listen(); App.Every("tick", 400, Tick); App.Every("search", 100, () => { if (!gaming && (!Playing || ++slow % 5 == 0)) Desk.Search(); }); App.After("genie", 2500, Genie.Practice); App.After("apps", 8000, Catalog.Load); if (Set.I.Display) App.After("lamps", 5000, Lamp.Find);
     }
     /// Makes the dock and the bars; also after the settings moved them to another place.
     public static void Build()
     {
-        foreach (var s in Surface.All.Where(s => s is MacLook.Dock or Bar).ToArray()) s.Destroy(); Bars.Clear();
+        foreach (var s in Surface.All.Where(s => s is MacLook.Dock or Bar or Island).ToArray()) s.Destroy(); Bars.Clear();
         mons = N.Monitors(); screens = mons.Select(m => (m.R, m.Z)).ToList(); var main = mons.First(m => m.Primary); Dock = new Dock(main); foreach (var m in mons) if (m.Primary || Set.I.SecondBar) Bars.Add(new Bar(m));
-        hidden.Clear(); foreach (var m in mons) if (Filler(m.R) != 0) hidden.Add(m.R); Dock.Show(!Full(main.R)); foreach (var b in Bars) { b.Show(!Full(b.Mon.R)); b.Front(); } Claim(); // it may start in the middle of a game
+        hidden.Clear(); foreach (var m in mons) if (Filler(m.R) != 0) hidden.Add(m.R); Dock.Show(!Full(main.R)); foreach (var b in Bars) { b.Show(!Full(b.Mon.R)); b.Front(); } Claim(); Island.Make(main); Arrivals.Start(); Island.Check(); // it may start in the middle of a game
     }
     public static void Claim() { Dock.Claim(); foreach (var b in Bars) b.Claim(); Stage.Claim(); Board.Place(); }
 
@@ -231,14 +236,14 @@ static class Shell
         if (!l.Any(o => !o.hide && Full(o.m.R)) || filler != N.GetForegroundWindow() || !Games.Is(filler)) back = 0; else if (back == 0) { back = t; App.After("full", 900, Fullscreen); return; } else if (t - back < 850) return; // while a game changes its picture it fills nothing for a moment
         if (l.Find(o => o.by != 0).by is var f && f != 0) filler = f;
         bool full = false; foreach (var (m, _, c, _) in l) { if (m.Primary) full = c; foreach (var b in Bars) if (b.Mon.R.Equals(m.R)) b.Show(!c); if (c != Full(m.R)) { if (c) hidden.Add(m.R); else hidden.Remove(m.R); Board.Hide(Full); Stage.Hide(Full); } }
-        Dock.Show(!full); if (full == gaming) return; gaming = full; if (full) { var h = l.Find(o => o.m.Primary).by; App.Log(h == 0 ? "the main screen has another size" : $"makes room for a full screen: {Path.GetFileName(N.Describe(h).Exe)}, {N.Class(h)}{(taken ? ", a game" : "")}"); } Lights.Aim(); HotKeys.Update(); if (full) { Mission.End(); Desk.Stop(); } else Desk.Start(); Mission.Peek(!full && Stage.On); Dock.Refresh();
+        Dock.Show(!full); Island.Check(); if (full == gaming) return; gaming = full; if (full) { var h = l.Find(o => o.m.Primary).by; App.Log(h == 0 ? "the main screen has another size" : $"makes room for a full screen: {Path.GetFileName(N.Describe(h).Exe)}, {N.Class(h)}{(taken ? ", a game" : "")}"); } Lights.Aim(); HotKeys.Update(); if (full) { Mission.End(); Desk.Stop(); } else Desk.Start(); Mission.Peek(!full && Stage.On); Dock.Refresh();
     }
     public static string Screens(List<Mon> l) => string.Join(", ", l.Select(m => $"{m.R.W}x{m.R.H} at {m.R.L},{m.R.T} {m.Z * 100:0} %"));
     static void Tick()
     {
         Taskbar.Keep(); if (N.GetForegroundWindow() is var h && h != seen) Focus(h); Fullscreen(); bool turn = ++tick % 5 == 0;
         if (turn && !taken && !Playing) { var now0 = N.Monitors(); if (!now0.Select(m => (m.R, m.Z)).SequenceEqual(screens)) { if (Screens(now0) is var seen0 && seen0 == other) App.Restart("other screens: " + seen0); other = seen0; return; } other = null; } // a screen was added, removed or resized, and not just for a moment, as when a game starts
-        if (gaming && tick % 3 != 0) return; if (App.Moving && Environment.TickCount64 - calm < 1500) { if (turn) tick--; return; } calm = Environment.TickCount64; foreach (var b in Bars) if (b.Visible) b.Tick(); Board.Tick(); if (gaming) { Desk.Cover(); return; } Lights.Aim(); if (!turn) return; // during a game the other screens go on, only slower
+        if (gaming && tick % 3 != 0) return; if (App.Moving && Environment.TickCount64 - calm < 1500) { if (turn) tick--; return; } calm = Environment.TickCount64; foreach (var b in Bars) if (b.Visible) b.Tick(); Board.Tick(); if (gaming) { Desk.Cover(); return; } Island.Tick(); Lights.Aim(); if (!turn) return; Ears.Look(); // during a game the other screens go on, only slower
         Dock.Refresh(); Genie.Tidy(); bool dark = Hw.Dark; if (Set.I.AutoDark) { if (dark != Night) Hw.Dark = dark = Night; } if (dark != Look.Dark) { Look.Dark = dark; Set.Changed(); }
         if (App.Trial || taken) return; var off = N.Monitors().Where(m => !m.Work.Equals(Area(m))).ToList(); if (off.Count == 0) { tries = 0; wait = 0; return; }
         // Another program may keep a strip for itself, so the space never becomes what we want. Asking for it again every two seconds would make everything jump for ever, so each time it waits twice as long.

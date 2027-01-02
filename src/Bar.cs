@@ -11,7 +11,7 @@ sealed class Bar : Surface
     static readonly int layouts = N.GetKeyboardLayoutList(0, null);
     public int Room => Set.I.BarHide ? 0 : (int)MathF.Round(Set.I.BarSize * Z);
     public Bar(Mon m) : base(m, 0, 0, m.Wd, 40 + Under0, true) { Mon = m; Kick("gone", 0); Reload(); Titles(); clock = Now(); }
-    public void Reload() { face = Art.Get(256, Dock.OwnIcon("Menu Bar"), Dock.Asset("Face")); Dirty = true; }
+    public void Reload() { face = Art.Get(256, Dock.OwnIcon("Menu Bar"), Skin.Pic(Skin.I.Logo), Dock.Asset("Face")); Dirty = true; }
     public override float Sigma => 12; public override bool Live => Set.I.BarBack > 0 || over; // without a background there is only glass while a label shows
     public override RECT GlassZone => new() { L = X, T = Y, R = X + PW, B = SY(Set.I.BarSize) };
     public void Claim() { if (Set.I.BarHide) { Release(); return; } var r = Mon.R; r.B = r.T + Room; Reserve(1, r); }
@@ -61,8 +61,9 @@ sealed class Bar : Surface
         G.Text(clock, m, y - .5f, 13, pen, 500, 0);
         if (o.Center) { if (Part("center", 32, Pop.Cur?.Id == "center", out m)) App.Post(() => Pop.Toggle("center", () => new Center(Mon))); G.Ring(m - 8, y - 7, 16, 6.4f, 3.2f, pen, 1.2f); G.Dot(m + 4.7f, y - 3.8f, 1.9f, pen); G.Box(m - 8, y + .6f, 16, 6.4f, 3.2f, pen); G.Dot(m - 4.7f, y + 3.8f, 1.9f, pen.R > .5f ? Look.Gray(0, .75f) : Look.Gray(1)); }
         if (o.Search) { if (Part("search", 30, Pop.Cur?.Id == "search", out m)) App.Post(() => Pop.Toggle("search", () => new AppsPanel(Mon, false))); G.Sym("search", m, y, 15.5f, pen); }
+        if (Ears.Any) { bool cam = Ears.Camera.Count > 0; if (Part("ears", 38, false, out m)) App.Post(() => Pop.Toggle("center", () => new Center(Mon))); float pop = Ease("earsin", 1, .34f, .7f, 0); G.Box(m - 15 * pop, y - 9.5f * pop, 30 * pop, 19 * pop, 9.5f * pop, cam ? Look.C(0x30D158) : Look.C(0xFF9F0A)); G.Sym(cam ? "videocam_fill" : "mic_fill", m, y, 12.5f * pop, Look.Gray(1)); if (Over(r, 0, 38, h)) { newTip = string.Join(", ", Ears.Mic.Concat(Ears.Camera).Distinct()); tipX = m; } } else Kick("earsin", 0);
         if (o.Lang && layouts > 1 && lang != "") { if (Part("lang", 34, false, out m)) App.Post(() => { N.Keys(0x5B, 0x20); langAt = 0; }); float w = 24; G.Ring(m - w / 2, y - 8, w, 16, 4.5f, pen, 1.2f); G.Text(lang, m, y - .3f, 10, pen, 700, 0); }
-        if (Film.On) { float w = G.Wide("0:00:00"[..Film.Time.Length], 12, 600) + 32; if (Part("film", w + 8, false, out m)) App.Post(Film.Stop); G.Box(m - w / 2, y - 10, w, 20, 10, Look.C(0xFF3B30)); G.Box(m - w / 2 + 9, y - 4, 8, 8, 2, Look.Gray(1)); G.Text(Film.Time, m - w / 2 + 23, y - .3f, 12, Look.Gray(1), 600); }
+        if (Film.On && !(Set.I.IsleFilm && Mon.Primary && Island.At != null)) { float w = G.Wide("0:00:00"[..Film.Time.Length], 12, 600) + 32; if (Part("film", w + 8, false, out m)) App.Post(Film.Stop); G.Box(m - w / 2, y - 10, w, 20, 10, Look.C(0xFF3B30)); G.Box(m - w / 2 + 9, y - 4, 8, 8, 2, Look.Gray(1)); G.Text(Film.Time, m - w / 2 + 23, y - .3f, 12, Look.Gray(1), 600); }
         var icons = Tray.Shown.ToList(); float open = Ease("all", all || o.AllTray ? 1 : 0, .42f, .88f);
         if (icons.Count > 0 && !o.AllTray) { if (Part("more", 28, false, out m)) { all = !all; if (all) Tray.Look(); foreach (var b in Shell.Bars) b.Dirty = true; } Sym("all", all ? "chevron_right_2" : "chevron_left_2", m, y, 13, pen); }
         if (open > .01f) for (int i = icons.Count - 1; i >= 0; i--)

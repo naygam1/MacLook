@@ -22,6 +22,7 @@ sealed class Center : Pop
     protected override void Body()
     {
         var o = Set.I; float x = Pad, y = Pad; int n = 0; float right = Pad + Wd - 60; var small = new List<(string icon, string name, string say, bool on, Color4 c, Action act)>();
+        if (Ears.Any) { From(n++, right, Pad); float cx = Pad + Wd / 2f, all = 0; var who = Ears.Camera.Select(a => (a, true)).Concat(Ears.Mic.Except(Ears.Camera).Select(a => (a, false))).Take(3).ToList(); foreach (var (a, _) in who) all += Math.Min(G.Wide(a, 12, 600), 110) + 42; cx -= (all - 6) / 2; foreach (var (a, cam) in who) { float cw = Math.Min(G.Wide(a, 12, 600), 110) + 36; G.Glass(cx, y, cw, 26, 13, Look.Panel); G.Dot(cx + 14, y + 13, 7.5f, cam ? Look.C(0x30D158) : Look.C(0xFF9F0A)); G.Sym(cam ? "videocam_fill" : "mic_fill", cx + 14, y + 13, 9, Look.Gray(1)); G.Text(a, cx + 26, y + 12.5f, 12, Look.Ink, 600, -1, 110); cx += cw + 6; } y += 26 + Gap; }
         if (o.DarkMode) small.Add(("circle_lefthalf_fill", "Dark Mode", dark ? "On" : "Off", dark, Look.Gray(Look.Dark ? .95f : .15f), () => { dark = !dark; App.Post(() => Hw.Dark = dark); }));
         if (o.StageTile) small.Add(("sidebar_left", "Stage Manager", Stage.On ? "On" : "Off", Stage.On, Look.Accent, () => App.Post(() => Stage.Switch(!Stage.On))));
         if (mic) small.Add((micOff ? "mic_slash_fill" : "mic_fill", "Microphone", micOff ? "Muted" : "On", !micOff, Look.C(0xFF9F0A), () => { Hw.MicOff = micOff = !micOff; }));
@@ -34,7 +35,7 @@ sealed class Center : Pop
         if (o.Media) { From(n++, right, Pad); Media(small.Count == 0 ? x : x + half + Gap, y, small.Count == 0 ? Wd : half, tall); }
         if (tall > 0) y += tall + Gap; small.Clear(); if (o.Screenshot) small.Add(("camera_viewfinder", "Screenshot", "", false, Look.Accent, Shot.Start)); if (o.Recording) small.Add((Film.On ? "stop_fill" : "smallcircle_fill_circle", Film.On ? "Stop" : "Record", Film.On ? Film.Time : "", Film.On, Look.C(0xFF3B30), () => Film.Toggle(mon)));
         int round = quiet == null ? 0 : small.Count; if (quiet is { } q) small.Add(("moon_fill", "Focus", q ? "On" : "Off", q, Look.C(0x5E5CE6), () => { quiet = !q; Hw.Quiet = !q; })); float bx = x; for (int i = 0; i < small.Count; i++) { var t = small[i]; float w = i < round ? 50 : (Pad + Wd - bx - (small.Count - 1 - i) * Gap) / (small.Count - i); From(n++, right, Pad); if (Tile("r" + i, bx, y, w, 50, t.icon, t.name, t.say, t.on, t.c)) { t.act(); acts++; Dirty = true; } bx += w + Gap; }
-        if (small.Count > 0) y += 50 + Gap; if (o.Display) foreach (var l in Lamp.All.OrderBy(l => l.H != mon.H).ThenBy(l => l.R.L).ToList()) { From(n++, right, Pad); y += Light(l, x, y) + Gap; } if (o.Sound) { From(n++, right, Pad); y += Sound(x, y) + Gap; } From(n++, right, Pad); if (Pill("edit", "Edit Controls", Pad + Wd / 2f, y)) { Close(); App.Post(() => SettingsWindow.Toggle(mon, 7, true)); } y += 30 + Gap;
+        if (small.Count > 0) y += 50 + Gap; if (o.Display) foreach (var l in Lamp.All.OrderBy(l => l.H != mon.H).ThenBy(l => l.R.L).ToList()) { From(n++, right, Pad); y += Light(l, x, y) + Gap; } if (o.Sound) { From(n++, right, Pad); y += Sound(x, y) + Gap; } From(n++, right, Pad); if (Pill("edit", "Edit Controls", Pad + Wd / 2f, y)) { Close(); App.Post(() => SettingsWindow.Toggle(mon, "Control Center")); } y += 30 + Gap;
         Zone(Pad, Pad, Pad + Wd, (int)Math.Max(Pad + 10, y - Gap)); G.Zoom(1, 0, 0);
     }
     bool Tile(string id, float x, float y, float w, float h, string icon, string name, string say, bool on, Color4 c)
@@ -124,6 +125,22 @@ sealed class ClockPanel : Pop
 static class Notes
 {
     public record Note(uint Id, string Title, string Text, DateTimeOffset At); public sealed class Group { public string App, Id; public Art Icon; public List<Note> List = new(); }
+    static HashSet<uint> known; static FileSystemWatcher eye; static bool asking;
+    /// New messages for the island: Windows writes them into a file, and that is the sign to ask. Now and then it is asked anyway, in the background.
+    public static void Listen()
+    {
+        eye?.Dispose(); eye = null; known = null; if (!Set.I.IsleNotes || Set.I.Isle > 1 || App.Shots) { App.Stop("notes"); return; } App.Every("notes", 6000, Fresh);
+        try { eye = new FileSystemWatcher(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Notifications")) { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size }; eye.Changed += (_, _) => App.Post(() => App.After("notes-soon", 200, Fresh)); eye.EnableRaisingEvents = true; } catch (Exception e) { App.Log("notifications: " + e.Message); }
+    }
+    static async void Fresh()
+    {
+        if (asking || Shell.Gaming || Shell.Playing || App.Moving) return; asking = true; try
+        {
+            from ??= Windows.UI.Notifications.Management.UserNotificationListener.Current; if (from.GetAccessStatus() != Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus.Allowed) return; var ids = await Task.Run(async () => (await from.GetNotificationsAsync(Windows.UI.Notifications.NotificationKinds.Toast)).Select(n => n.Id).ToHashSet()); var fresh = known == null ? [] : ids.Where(i => !known.Contains(i)).ToHashSet(); known = ids; if (fresh.Count == 0) return;
+            foreach (var (id, app, note) in (await Task.Run(Found)).Where(n => fresh.Contains(n.note.Id)).Take(3)) Island.Tell(new() { K = Island.Kind.Note, Stay = 5000, Title = note.Title, Text = note.Text, Icon = Art.Get(128, Dock.OwnIcon(app), Path.Combine(AppContext.BaseDirectory, "icons", app + ".png"), @"shell:AppsFolder\" + id), Act = () => Dock.Launch(@"shell:AppsFolder\" + id) });
+        }
+        catch (Exception e) { App.Log("notifications: " + e.Message); } finally { asking = false; }
+    }
     public static List<Group> Groups = new(); static bool busy; static Windows.UI.Notifications.Management.UserNotificationListener from;
     public static async void Read()
     {

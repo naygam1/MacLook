@@ -3,24 +3,26 @@ using Vortice.Mathematics;
 namespace MacLook;
 
 /// The settings window. Everything in it changes the dock, the bars and the panels at once.
-sealed class SettingsWindow : Surface
+sealed partial class SettingsWindow : Surface
 {
-    public static SettingsWindow Open; const int Pad = 44, Wd = 790, Hg = 640, Side = 212, CW = 512; const float X0 = Pad + Side + 30, Top = Pad + 56; static readonly (string name, string icon)[] pages = [("Appearance", "paintbrush_fill"), ("Dock", "rectangle_dock"), ("Menu Bar", "macwindow"), ("Icons", "app_fill"), ("Widgets", "square_grid_2x2_fill"), ("Mission Control", "rectangle_3_offgrid"), ("Stage Manager", "sidebar_left"), ("Control Center", "slider_horizontal_3"), ("General", "gear_alt_fill")];
+    public static SettingsWindow Open; const int Pad = 44, Wd = 790, Hg = 640, Side = 212, CW = 512; const float X0 = Pad + Side + 30, Top = Pad + 56; static readonly (string name, string icon)[] pages = [("Appearance", "paintbrush_fill"), ("Themes", "wand_stars"), ("Dock", "rectangle_dock"), ("Menu Bar", "macwindow"), ("Island", "capsule_fill"), ("Icons", "app_fill"), ("Widgets", "square_grid_2x2_fill"), ("Mission Control", "rectangle_3_offgrid"), ("Stage Manager", "sidebar_left"), ("Control Center", "slider_horizontal_3"), ("General", "gear_alt_fill")];
     static readonly uint[] tints = [0x007AFF, 0x5E5CE6, 0xAF52DE, 0xFF2D55, 0xFF3B30, 0xFF9500, 0xFFCC00, 0x34C759, 0x30B0C7, 0x8E8E93];
     int page, shown = -1; readonly Mon mon; float scroll, tall, cy; bool closing, hiding, reset; string edit = "", app = "Finder"; int ask; bool got; Action<int> heard; POINT grab; bool moving; static (bool focus, bool mic, bool pick) can = (true, true, true); (float x, float y, float w, float h) view; Art face;
 
     /// The pages, for the search.
     public static List<Entry> Pages(Mon m) => pages.Select((p, i) => new Entry { Name = p.name, Sym = p.icon, Say = "System Settings", Group = 1, Act = () => Toggle(m, i, true) }).ToList();
+    public static int Count => pages.Length;
+    public static void Toggle(Mon m, string page) => Toggle(m, Array.FindIndex(pages, p => p.name == page), true);
     /// Opens the window, or brings it back to the front.
     public static void Toggle(Mon m, int page = -1, bool stay = false)
     {
         if (Open == null) { Open = new SettingsWindow(m); Open.Kick("seen", 0); } if (page >= 0) Open.page = page; if (Genie.Up(Open.In)) return; Open.hiding = false; Open.Dirty = true; Open.Show(true); if (!App.Shots) { N.ShowWindow(Open.In, 5); N.SetForegroundWindow(Open.In); Desk.Search(); } Shell.Dock?.Refresh();
     }
     SettingsWindow(Mon m) : base(m, (m.Wd - Wd) / 2 - Pad, (m.Hg - Hg) / 2 - 30 - Pad, Wd + 2 * Pad, Hg + 2 * Pad, true, false, true, "System Settings") { mon = m; Zone(Pad, Pad, Pad + Wd, Pad + Hg); Faces(); }
-    void Faces() => face = Art.Get(256, Dock.OwnIcon("Menu Bar"), Dock.Asset("Face"));
+    void Faces() => face = Art.Get(256, Dock.OwnIcon("Menu Bar"), Skin.Pic(Skin.I.Logo), Dock.Asset("Face"));
     /// The window itself, without its shadow.
     public RECT Inner => new() { L = SX(Pad), T = SY(Pad), R = SX(Pad + Wd), B = SY(Pad + Hg) };
-    public override void Destroy() { base.Destroy(); Open = null; Shell.Own(null); Shell.Dock?.Refresh(); }
+    public override void Destroy() { base.Destroy(); Leave0(); Open = null; Shell.Own(null); Shell.Dock?.Refresh(); }
     public override void Close() { closing = true; Dirty = true; }
     protected override void Focus(bool on) { if (on) Shell.Own(this); else Ask(0); }
     protected override void Key(int k) { if (k == 27) Close(); }
@@ -38,8 +40,8 @@ sealed class SettingsWindow : Surface
     protected override void Draw()
     {
         bool away = closing || hiding; float s = Ease("seen", away ? 0 : 1, away ? .18f : .34f, away ? 1 : .86f, App.Shots ? 1 : 0); if (away && s < .02f) { if (closing) App.Post(Destroy); else App.Post(() => { if (hiding) Show(false); }); return; }
-        if (shown != page) { shown = page; scroll = 0; Kick("scroll", 0); Kick("page", 0); edit = ""; Task.Run(() => { var c = (Hw.Quiet != null, Hw.HasMic, Hw.Speakers().Count > 1); App.Post(() => { can = c; Dirty = true; }); }); } G.Alpha = Math.Clamp(s * 1.4f, 0, 1); G.Zoom(.94f + .06f * s, Pad + Wd / 2f, Pad + Hg / 2f); bool dark = Look.Dark;
-        G.Glass(Pad, Pad, Wd, Hg, 26, new(new(dark ? .115f : .965f), 1, 8, 0, 0, 1, dark ? .30f : .5f, .50f)); G.Glass(Pad + 8, Pad + 8, Side, Hg - 16, 19, Look.Panel with { Shadow = .10f, TintA = MathF.Max(.62f, Look.Panel.TintA) }); Move0();
+        if (shown != page) { Leave0(); shown = page; scroll = 0; Kick("scroll", 0); Kick("page", 0); edit = ""; Task.Run(() => { var c = (Hw.Quiet != null, Hw.HasMic, Hw.Speakers().Count > 1); App.Post(() => { can = c; Dirty = true; }); }); } G.Alpha = Math.Clamp(s * 1.4f, 0, 1); G.Zoom(.94f + .06f * s, Pad + Wd / 2f, Pad + Hg / 2f); bool dark = Look.Dark;
+        G.Glass(Pad, Pad, Wd, Hg, 26, new(Look.Base(dark ? .115f : .965f), 1, 8, 0, 0, 1, dark ? .30f : .5f, .50f)); G.Glass(Pad + 8, Pad + 8, Side, Hg - 16, 19, Look.Panel with { Shadow = .10f, TintA = MathF.Max(.62f, Look.Panel.TintA) }); Move0();
 
         for (int i = 0; i < pages.Length; i++)
         {
@@ -113,7 +115,7 @@ sealed class SettingsWindow : Surface
     void Chosen(float x, float y, float w, float h, float r, bool on, string s) { if (on) G.Ring(x - 4, y - 4, w + 8, h + 8, r + 4, Look.Accent, 2.4f); G.Text(s, x + w / 2, y + h + 17, 12, on ? Look.Ink : Look.Soft, on ? 600 : 400, 0); }
 
     // ---- pages ----
-    void Page() { switch (page) { case 0: Appearance(); break; case 1: DockPage(); break; case 2: BarPage(); break; case 3: Icons(); break; case 4: WidgetPage(); break; case 5: MissionPage(); break; case 6: StagePage(); break; case 7: CenterPage(); break; default: General(); break; } }
+    void Page() { switch (pages[page].name) { case "Appearance": Appearance(); break; case "Themes": ThemePage(); break; case "Dock": DockPage(); break; case "Menu Bar": BarPage(); break; case "Island": IslandPage(); break; case "Icons": Icons(); break; case "Widgets": WidgetPage(); break; case "Mission Control": MissionPage(); break; case "Stage Manager": StagePage(); break; case "Control Center": CenterPage(); break; default: General(); break; } }
 
     void Appearance()
     {
@@ -129,7 +131,7 @@ sealed class SettingsWindow : Surface
         {
             float x = X0 + 10, t = y + 10, w = CW - 20, h = 130; view = (x, t, w, h); G.Glass(x, t, w, h, 9, new(Vector3.Zero, 0, 1, 0, 1, 1, 0, 0)); var row = Dock.Apps.Where(a => a.Pin).Take(7).ToList(); float s = 40, g = s * o.DockGap, e = s * .31f, dw = row.Count * (s + g) - g + 2 * e, dx = x + (w - dw) / 2, dy = t + h - s - 2 * e - 18; G.Glass(dx, dy, dw, s + 2 * e, (s + 2 * e) * o.DockRound, Look.Dock); for (int i = 0; i < row.Count; i++) G.Icon(row[i].Art, dx + e + i * (s + g), dy + e, s, o.IconRound, Set.Of(row[i].Name));
         }), new Row(54, y => { float v = o.Glass; G.Text("Clear", X0 + 14, y + 27, 12.5f, Look.Soft); G.Text("Tinted", X0 + CW - 14, y + 27, 12.5f, Look.Soft, 400, 1); if (Slider("glass", X0 + 62, y + 27, CW - 134, ref v)) { o.Glass = v; Set.Changed(); } }));
-        Head("Color"); Card(Colors("Accent color", o.Accent, Look.Accents, c => o.Accent = c), Colors("Dock color", o.DockTint, tints, c => o.DockTint = c, true)); Head("Icon style"); Styles("all", o.Icons, l => o.Icons = l, ["Finder", Dock.Apps.FirstOrDefault(a => a.Pin && a.Name != "Finder")?.Name ?? "Finder"], false);
+        Head("Color"); Card(Colors("Accent color", o.Accent, Look.Accents, c => o.Accent = c), Colors("Dock color", o.DockTint, tints, c => o.DockTint = c, true), Colors("Color of surfaces", o.Tone, tints, c => o.Tone = c, true), Skin.Here ? On("Hearts", o.Hearts, v => o.Hearts = v, "On switches and in menus") : default); Head("Icon style"); Styles("all", o.Icons, l => o.Icons = l, ["Finder", Dock.Apps.FirstOrDefault(a => a.Pin && a.Name != "Finder")?.Name ?? "Finder"], false);
     }
 
     /// Pictures of the four icon styles; own = there is also "like the others" for one app alone.
@@ -149,14 +151,14 @@ sealed class SettingsWindow : Surface
     {
         var o = Set.I; Card(Slide("Size", o.DockSize, 28, 80, v => { o.DockSize = MathF.Round(v); }, "Small", "Large", true), On("Magnification", o.Magnify, v => o.Magnify = v), o.Magnify ? Slide("Magnified size", o.DockMag, 40, 150, v => o.DockMag = v, "Small", "Large") : default, Choice("Position on screen", ["Left", "Bottom", "Right"], o.Side switch { 1 => 0, 0 => 1, _ => 2 }, v => { o.Side = v switch { 0 => 1, 1 => 0, _ => 2 }; App.Post(Shell.Build); }), On("Automatically hide the dock", o.DockHide, v => o.DockHide = v, place: true));
         Head("Shape"); Card(Slide("Space between icons", o.DockGap, .06f, .80f, v => o.DockGap = v), Slide("Round corners", o.DockRound, .08f, .5f, v => o.DockRound = v, "Square", "Round"), Slide("Distance from the edge", o.DockEdge, 0, 30, v => o.DockEdge = MathF.Round(v), null, null, true), Colors("Color", o.DockTint, tints, c => o.DockTint = c, true));
-        Head("Windows"); Card(On("Genie effect when a window is minimized", o.Genie, v => o.Genie = v)); Head("Icons"); Card(On("Bounce when an app opens", o.Jump, v => o.Jump = v), On("Dots under open apps", o.Dots, v => o.Dots = v), On("Names when you point at an icon", o.Labels, v => o.Labels = v), On("Show Apps", o.ShowApps, v => { o.ShowApps = v; Shell.Dock.Refresh(); }), On("Show Trash", o.ShowTrash, v => { o.ShowTrash = v; Shell.Dock.Refresh(); }));
+        Head("Windows"); Card(On("Genie effect when a window is minimized", o.Genie, v => { o.Genie = v; Shell.Dock.Refresh(); }), o.Genie ? On("Minimized windows beside the trash", o.Tiles, v => { o.Tiles = v; Shell.Dock.Refresh(); }, "Off: they go into the icon of their app") : default); Head("Icons"); Card(On("Bounce when an app opens", o.Jump, v => o.Jump = v), On("Dots under open apps", o.Dots, v => o.Dots = v), On("Names when you point at an icon", o.Labels, v => o.Labels = v), On("Show Apps", o.ShowApps, v => { o.ShowApps = v; Shell.Dock.Refresh(); }), On("Show Trash", o.ShowTrash, v => { o.ShowTrash = v; Shell.Dock.Refresh(); }), On("Numbers on icons", o.Badges, v => o.Badges = v, "New messages and the like, for apps that tell them"));
         G.Text("Drag icons in the dock to move them, or out of it to remove them.", X0 + 6, cy, 11.5f, Look.Soft); cy += 24;
     }
     void BarPage()
     {
         var o = Set.I; Card(Choice("Background", ["None", "Soft", "Glass"], o.BarBack, v => o.BarBack = v), Slide("Height", o.BarSize, 24, 40, v => o.BarSize = MathF.Round(v), "Low", "High", true), On("Automatically hide the menu bar", o.BarHide, v => o.BarHide = v, place: true), On("Menus of the app in front", o.Titles, v => { o.Titles = v; foreach (var b in Shell.Bars) b.Front(); }));
         Head("Picture in the corner"); Card(Picture("Menu Bar", face, .5f, () => { Faces(); foreach (var b in Shell.Bars) b.Reload(); }));
-        Head("Right side"); var l = new List<Row> { On("Always show every app", o.AllTray, v => o.AllTray = v, "Off: the arrows « open and close them"), On("Search", o.Search, v => o.Search = v), On("Control Center", o.Center, v => o.Center = v) }; if (N.GetKeyboardLayoutList(0, null) > 1) l.Add(On("Keyboard language", o.Lang, v => o.Lang = v)); Card(l.ToArray());
+        Head("Right side"); var l = new List<Row> { On("Always show every app", o.AllTray, v => o.AllTray = v, "Off: the arrows « open and close them"), On("Search", o.Search, v => o.Search = v), On("Control Center", o.Center, v => o.Center = v), On("Microphone and camera", o.Privacy, v => o.Privacy = v, "Shows when an app uses them") }; if (N.GetKeyboardLayoutList(0, null) > 1) l.Add(On("Keyboard language", o.Lang, v => o.Lang = v)); Card(l.ToArray());
         Head("Clock"); Card(On("Day of the week", o.Weekday, v => o.Weekday = v), On("Date", o.Date, v => o.Date = v), On("24-hour time", o.H24, v => o.H24 = v), On("Seconds", o.Seconds, v => o.Seconds = v));
     }
     Row Picture(string name, Art pic, float round, Action then) => new(66, y =>
@@ -182,6 +184,12 @@ sealed class SettingsWindow : Surface
         Card(Keys(1, "Mission Control", "All open windows", o.KeyMission, v => o.KeyMission = v, o.MissionKeys, k => o.MissionKeys = k), Keys(2, "App windows", "Only those of the app in front", o.KeyApp, v => o.KeyApp = v, o.AppKeys, k => o.AppKeys = k), Keys(3, "Search", "Apps, files, settings and actions", o.KeySearch, v => o.KeySearch = v, o.SearchKeys, k => o.SearchKeys = k)); G.Text("Click the keys to choose others. Nothing happens? Then another app uses them.", X0 + 6, cy - 6, 11.5f, Look.Soft); cy += 14;
         Head("Hot corners"); var names = Corners.Acts.Select(a => a.name).ToArray(); string[] where = ["Top left", "Top right", "Bottom left", "Bottom right"]; Card(where.Select((n, i) => Drop(n, names, o.Corners[i], v => { o.Corners[i] = v; Corners.Update(); })).ToArray()); G.Text("Move the mouse into a corner of the screen and it happens.", X0 + 6, cy, 11.5f, Look.Soft); cy += 24;
     }
+    void IslandPage()
+    {
+        var o = Set.I; Card(Choice("At the top of the main screen", ["Island", "Notch", "Off"], o.Isle, v => { o.Isle = v; App.Post(Shell.Build); })); if (o.Isle > 1) return; Head("Comes for"); void Again() => App.Post(() => { Arrivals.Start(); Island.Check(); });
+        Card(On("Music and videos", o.IsleMusic, v => { o.IsleMusic = v; Again(); }, "What is playing, with its buttons"), On("Timers", o.IsleTimer, v => { o.IsleTimer = v; Again(); }, "Those of the Timer widgets"), On("Downloads", o.IsleFiles, v => { o.IsleFiles = v; Again(); }, "Files that arrive in the Downloads folder"), On("Messages", o.IsleNotes, v => { o.IsleNotes = v; Notes.Listen(); }, "New notifications of your apps"), On("Screen recording", o.IsleFilm, v => { o.IsleFilm = v; Again(); }), Skin.I.Buddy.Count > 0 ? On(Skin.I.Who, o.Buddy, v => { o.Buddy = v; Again(); }, "Dances, rings, brings things, falls asleep at night") : default);
+        G.Text("Point at it and it opens.", X0 + 6, cy, 11.5f, Look.Soft); cy += 24;
+    }
     void StagePage()
     {
         var o = Set.I; Card(On("Stage Manager", o.Stage, v => App.Post(() => Stage.Switch(v)), "One app in the middle, the others wait at the side")); if (o.Stage) { Head("Waiting apps"); Card(On("Always show them", !o.StageHide, v => o.StageHide = !v, "Off: they come out when the mouse stays at the edge", true)); }
@@ -194,6 +202,6 @@ sealed class SettingsWindow : Surface
     void General()
     {
         var o = Set.I; var l = new List<Row> { new(40, y => { Say(y, "Start with Windows"); bool v = App.Startup; if (Switch("start", X0 + CW - 52, y + 20, v)) { App.Startup = !v; Set.I.Startup = !v; Set.Changed(); } }) }; if (N.Monitors().Count > 1) l.Add(On("Menu bar on every screen", o.SecondBar, v => { o.SecondBar = v; App.Post(Shell.Build); })); Card(l.ToArray());
-        Card(new Row(50, y => { Say(y, "Reset all settings", "Your dock icons stay where they are"); if (Push("reset", X0 + CW - 112, y + 25, 98, reset ? "Really reset" : "Reset…", reset)) { if (!reset) reset = true; else { reset = false; Stage.Switch(false); Set.I = new Set(); Set.Changed(); App.Post(Shell.Build); App.Post(Board.Build); } } }), new Row(50, y => { Say(y, "Turn off Mac Look", "Brings the Windows taskbar back. Start it again from the Start menu."); if (Push("off", X0 + CW - 96, y + 25, 82, "Turn Off")) App.TurnOff(); }));
+        Card(new Row(50, y => { Say(y, "Reset all settings", "Your dock icons stay where they are"); if (Push("reset", X0 + CW - 112, y + 25, 98, reset ? "Really reset" : "Reset…", reset)) { if (!reset) reset = true; else { reset = false; Stage.Switch(false); Set.I = new Set(); Set.Changed(); App.Post(Shell.Build); App.Post(Board.Build); } } }), new Row(50, y => { Say(y, "Turn off " + App.Name, "Brings the Windows taskbar back. Start it again from the Start menu."); if (Push("off", X0 + CW - 96, y + 25, 82, "Turn Off")) App.TurnOff(); }));
     }
 }

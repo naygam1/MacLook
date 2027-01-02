@@ -84,7 +84,7 @@ static unsafe class Stats
             App.Post(() => { asking = false; Drives = l; Board.Touch("storage"); });
         });
     }
-    public static float Cpu, Gpu, Mem, Disk; static bool busy; static long idle0, all0; static IntPtr query, gpu;
+    public static float Cpu, Gpu, Mem, Disk, MemAll = 16; static bool busy; static long idle0, all0; static IntPtr query, gpu;
 
     /// Asking takes some milliseconds, so it is done next to the drawing.
     public static void Read()
@@ -96,10 +96,10 @@ static unsafe class Stats
             try
             {
                 if (GetSystemTimes(out long i, out long k, out long u)) { long all = k + u; if (all0 != 0 && all > all0) c = Math.Clamp(1 - (i - idle0) / (float)(all - all0), 0, 1); idle0 = i; all0 = all; }
-                var s = new MEM { cb = sizeof(MEM) }; if (GlobalMemoryStatusEx(ref s)) m = s.load / 100f; var v = new DriveInfo(Environment.SystemDirectory[..1]); d = 1 - v.TotalFreeSpace / (float)v.TotalSize; g = Card();
+                var s = new MEM { cb = sizeof(MEM) }; if (GlobalMemoryStatusEx(ref s)) { m = 1 - s.free / (float)s.all; MemAll = MathF.Round(s.all / 1073741824f); } var v = new DriveInfo(Environment.SystemDirectory[..1]); d = 1 - v.TotalFreeSpace / (float)v.TotalSize; g = Card();
             }
             catch (Exception e) { App.Log("system: " + e.Message); }
-            App.Post(() => { busy = false; Cpu = c; Gpu = g; Mem = m; Disk = d; Board.Touch("system"); });
+            App.Post(() => { busy = false; Cpu = c; Gpu = g; Mem = m; Disk = d; Board.Touch("system"); Board.Touch("memory"); });
         });
     }
     /// The busiest part of the graphics card, as the Task Manager counts it.

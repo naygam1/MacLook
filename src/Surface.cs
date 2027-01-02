@@ -55,7 +55,8 @@ abstract unsafe partial class Surface
     public int X, Y; public readonly int PW, PH; public readonly float W, H, Z; public int Mg => (int)MathF.Ceiling(G.M * Z);
     protected int SX(float x) => X + (int)MathF.Round(x * Z); protected int SY(float y) => Y + (int)MathF.Round(y * Z);
     IDXGISwapChain1 chain; IDCompositionTarget target; public ID3D11Texture2D Back; public ID3D11RenderTargetView Rtv; public ID2D1Bitmap1 Bmp; public Scene Scene; protected bool Reserved;
-    public bool Visible { get; private set; } public bool Dirty = true, Busy, Gone, Behind; /* Behind = the picture under the glass has changed */ bool drawing; long last; protected float Dt;
+    public bool Visible { get; private set; } /// Calm = something in it goes on moving for as long as it is there. It is drawn 60 times a second, and nothing has to wait for it.
+    public bool Calm; public long Next; public bool Dirty = true, Busy, Gone, Behind; /* Behind = the picture under the glass has changed */ bool drawing; long last; protected float Dt;
     protected float MX = -9999, MY = -9999, Wheel; protected bool Down, Up, RUp, Held; protected string Active; float downX, downY;
     readonly Dictionary<string, Spring> springs = new();
     public virtual float Sigma => Look.Sigma;
@@ -117,7 +118,7 @@ abstract unsafe partial class Surface
         if (drawing || Gone) return; drawing = true;
         try
         {
-            long now = Stopwatch.GetTimestamp(); Dt = Busy ? Math.Clamp((now - last) / (float)Stopwatch.Frequency, .0005f, .034f) : .004f; last = now; Dirty = Behind = Busy = false;
+            long now = Stopwatch.GetTimestamp(); Dt = Busy || Calm ? Math.Clamp((now - last) / (float)Stopwatch.Frequency, .0005f, .034f) : .004f; last = now; Dirty = Behind = Busy = false;
             if (Live) Scene.Update(this); if (Pace.On) Pace.Lap("glass of " + GetType().Name); Before(); G.Begin(this); Draw(); if (Pace.On) Pace.Lap("draw " + GetType().Name); G.End(); if (Pace.On) Pace.Lap("finish " + GetType().Name); chain?.Present(0, PresentFlags.None).CheckError(); if (Pace.On) Pace.Lap("show " + GetType().Name);
         }
         catch (Exception e) { App.Log(e); if (G.Dev.DeviceRemovedReason is { Failure: true } r) App.Restart($"the graphics card was lost, {r.Code:X8}", true); }
@@ -138,7 +139,9 @@ abstract unsafe partial class Surface
     /// True when the button was pressed and let go inside the box.
     internal protected bool Click(string id, float x, float y, float w, float h) { bool o = Over(x, y, w, h); if (Down && o) Active = id; return Up && o && Active == id; }
     /// While the button is held on it: true, with where the mouse is.
-    protected bool Drag(string id, float x, float y, float w, float h) { if (Down && Over(x, y, w, h)) Active = id; return Active == id && (Held || Up); }
+    internal protected bool Drag(string id, float x, float y, float w, float h) { if (Down && Over(x, y, w, h)) Active = id; return Active == id && (Held || Up); }
+    /// For the faces of the widgets, which are drawn by someone else: the time since the last picture, the mouse, and whether the button was let go just now.
+    internal float Step => Dt; internal float MouseX => MX; internal float MouseY => MY; internal bool Let => Up; internal bool Is(string id) => Active == id; internal void Put(string id, float x) => springs[id] = new Spring { X = x };
     protected float DragX => MX - downX; protected float DragY => MY - downY;
 
     static IntPtr Route(IntPtr h, uint m, IntPtr w, IntPtr l) { try { if (map.TryGetValue(h, out var s) && s.Message(m, w, l) is { } r) return r; } catch (Exception e) { App.Log(e); } return N.DefWindowProcW(h, m, w, l); }
@@ -203,11 +206,25 @@ static class Look
     public static Color4 Gray(float v, float a = 1) => new(v, v, v, a);
     public static Color4 Ink => Gray(Dark ? 1 : 0, Dark ? .95f : .87f); public static Color4 Soft => Gray(Dark ? 1 : 0, Dark ? .60f : .52f); public static Color4 Line => Gray(Dark ? 1 : 0, Dark ? .13f : .11f);
     public static Color4 Fill(float a = 1) => Gray(Dark ? 1 : 0, (Dark ? .13f : .075f) * a);
-    public static Color4 Accent => C(Set.I.Accent); public static float Mix(float a, float b, float t) => a + (b - a) * t;
+    /// A surface that would be this grey, with a little of the theme's colour in it.
+    public static Vector3 Base(float v)
+    {
+        if (Set.I.Tone == 0 && tone == default) return new(v); var c = gliding ? tone : Rgb(Set.I.Tone); if (c == default) return new(v); float l = c.X * .3f + c.Y * .59f + c.Z * .11f, k = v < .5f ? Math.Min(2.3f * v, .5f) : .16f; if (v > .96f) v = .97f; return Vector3.Clamp(new Vector3(v) + (c - new Vector3(l)) * k, Vector3.Zero, Vector3.One);
+    }
+    // colours that change glide from the old ones to the new ones
+    static Vector3 tone, accent, tone0, accent0; static bool gliding; static long from;
+    public static void Glide()
+    {
+        if (App.Shots) return; if (accent == default) { (accent, tone) = (Rgb(Set.I.Accent), Rgb(Set.I.Tone)); return; } (accent0, tone0, from, gliding) = (accent, tone, Environment.TickCount64, true); App.Every("glide", 4, () =>
+        {
+            float t = Math.Clamp((Environment.TickCount64 - from) / 450f, 0, 1), s = t * t * (3 - 2 * t); accent = Vector3.Lerp(accent0, Rgb(Set.I.Accent), s); tone = Vector3.Lerp(tone0, Rgb(Set.I.Tone), s); foreach (var f in Surface.All) f.Dirty = true; if (t >= 1) { gliding = false; App.Stop("glide"); }
+        });
+    }
+    public static Color4 Accent => gliding ? new(accent.X, accent.Y, accent.Z, 1) : C(Set.I.Accent); public static float Mix(float a, float b, float t) => a + (b - a) * t;
     public static float Sigma => Mix(1.2f, 13, g);
     /// The dock: clear enough to see the desktop through it.
-    public static Glass Dock { get { var t = Set.I.DockTint; return new(t != 0 ? Rgb(t) : new(Dark ? .08f : 1), t != 0 ? Mix(.30f, .78f, g) : Dark ? Mix(.06f, .72f, g) : Mix(.05f, .66f, g), 17, 34, Mix(.45f, 0, g), 1.25f, .62f, .34f); } }
+    public static Glass Dock { get { var t = Set.I.DockTint; return new(t != 0 ? Rgb(t) : Base(Dark ? .08f : 1), t != 0 ? Mix(.30f, .78f, g) : Dark ? Mix(.06f, .72f, g) : Mix(.05f, .66f, g), 17, 34, Mix(.45f, 0, g), 1.25f, .62f, .34f); } }
     /// Menus and panels: calmer, so the text on them can be read.
-    public static Glass Panel => new(new(Dark ? .10f : 1), Dark ? Mix(.44f, .88f, g) : Mix(.50f, .90f, g), 13, 24, 0, 1.45f, .55f, .42f);
+    public static Glass Panel => new(Base(Dark ? .10f : 1), Dark ? Mix(.44f, .88f, g) : Mix(.50f, .90f, g), 13, 24, 0, 1.45f, .55f, .42f);
     public static Glass Label => Panel with { Bezel = 7, Bend = 9, Shadow = .25f, TintA = MathF.Min(.92f, Panel.TintA + .12f) };
 }

@@ -12,7 +12,7 @@ function Row($i) { [S]::Click(1176, 374 + 50 * $i); Start-Sleep -Milliseconds 45
 function Mission { [S]::At(300, 930) -eq 'MacLookWindow' }
 function Opens($what, $want, [byte[]]$k) { Tap $k; Is "$what opens Mission Control: $want" $want (Mission); if (Mission) { Tap 0x1B } }
 function Saved { Start-Sleep -Milliseconds 800; $j = Get-Content "$app\settings.json" -Raw | ConvertFrom-Json; "$($j.MissionKeys) $($j.AppKeys) $($j.SearchKeys) $($j.KeyMission) $($j.KeyApp) $($j.KeySearch)" }
-function Page { [S]::Click(1843, 15); Start-Sleep -Milliseconds 900; [S]::Click(1753, 347); Start-Sleep -Milliseconds 1200; [S]::Click(667, 437); Start-Sleep -Milliseconds 700 }
+function Page { [S]::Click(1843, 15); Start-Sleep -Milliseconds 900; [S]::Click(1753, 347); Start-Sleep -Milliseconds 1200; [S]::Click(667, 505); Start-Sleep -Milliseconds 700 }
 $altW = 0x12, 0x57; $up = 0x11, 0x26; $down = 0x11, 0x28; $csJ = 0x11, 0x10, 0x4A; $note = Start-Process notepad -PassThru; Start-Sleep 2; $note.Refresh(); $hn = $note.MainWindowHandle; [void][K]::SetWindowPos($hn, $z, 20, 500, 500, 380, 4); Start-Process $path; Start-Sleep 7
 Opens 'at first Ctrl + Up' $true $up; Page; Shot 'page'; $first = Saved
 Row 0; Shot 'asking'; Tap 0x57; Shot 'only-w'; Is 'a letter alone changes nothing' $first (Saved)

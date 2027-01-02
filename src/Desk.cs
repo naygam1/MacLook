@@ -172,5 +172,7 @@ static unsafe class Desk
     }
     /// The middle of a screen's desktop picture, without windows, as a sample.
     public static void Wall(Tex to, float x, float y, float w, float h, RECT mon) { if (Stand != null) { G.Paste(to, Stand.S, x, y, w, h, true, .5f - w / mon.W / 2, .5f - h / mon.H / 2, .5f + w / mon.W / 2, .5f + h / mon.H / 2); return; } if (wall?.Srv == null) return; float W = wall.R.W, H = wall.R.H, u = (mon.L - wall.R.L + (mon.W - w) / 2) / W, v = (mon.T - wall.R.T + (mon.H - h) / 2) / H; G.Paste(to, wall.Srv, x, y, w, h, true, u, v, u + w / W, v + h / H); }
+    /// The wallpaper of one screen, very small.
+    public static byte[] Sample(RECT r) => G.Small(t => Paint(t, r.L, r.T, r.W / (float)t.W, r.H / (float)t.H, true));
     public static float Luma(float x, float y, float w, float h, bool low = false) => G.Luma(t => Paint(t, x, y, w / t.W, h / t.H, low));
 }
