@@ -12,3 +12,5 @@ screentime.json*
 log.txt
 taskbar-state.txt
 *.user
+pace.on
+pace.txt

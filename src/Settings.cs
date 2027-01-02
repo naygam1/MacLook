@@ -7,7 +7,7 @@ sealed class SettingsWindow : Surface
 {
     public static SettingsWindow Open; const int Pad = 44, Wd = 790, Hg = 640, Side = 212, CW = 512; const float X0 = Pad + Side + 30, Top = Pad + 56; static readonly (string name, string icon)[] pages = [("Appearance", "paintbrush_fill"), ("Dock", "rectangle_dock"), ("Menu Bar", "macwindow"), ("Icons", "app_fill"), ("Widgets", "square_grid_2x2_fill"), ("Mission Control", "rectangle_3_offgrid"), ("Stage Manager", "sidebar_left"), ("Control Center", "slider_horizontal_3"), ("General", "gear_alt_fill")];
     static readonly uint[] tints = [0x007AFF, 0x5E5CE6, 0xAF52DE, 0xFF2D55, 0xFF3B30, 0xFF9500, 0xFFCC00, 0x34C759, 0x30B0C7, 0x8E8E93];
-    int page, shown = -1; readonly Mon mon; float scroll, tall, cy; bool closing, hiding, reset; string edit = "", app = "Finder"; int ask; bool got; Action<int> heard; POINT grab; bool moving; (bool focus, bool mic, bool pick) can; (float x, float y, float w, float h) view; Art face;
+    int page, shown = -1; readonly Mon mon; float scroll, tall, cy; bool closing, hiding, reset; string edit = "", app = "Finder"; int ask; bool got; Action<int> heard; POINT grab; bool moving; static (bool focus, bool mic, bool pick) can = (true, true, true); (float x, float y, float w, float h) view; Art face;
 
     /// The pages, for the search.
     public static List<Entry> Pages(Mon m) => pages.Select((p, i) => new Entry { Name = p.name, Sym = p.icon, Say = "System Settings", Group = 1, Act = () => Toggle(m, i, true) }).ToList();
@@ -38,7 +38,7 @@ sealed class SettingsWindow : Surface
     protected override void Draw()
     {
         bool away = closing || hiding; float s = Ease("seen", away ? 0 : 1, away ? .18f : .34f, away ? 1 : .86f, App.Shots ? 1 : 0); if (away && s < .02f) { if (closing) App.Post(Destroy); else App.Post(() => { if (hiding) Show(false); }); return; }
-        if (shown != page) { shown = page; scroll = 0; Kick("scroll", 0); Kick("page", 0); edit = ""; can = (Hw.Quiet != null, Hw.HasMic, Hw.Speakers().Count > 1); } G.Alpha = Math.Clamp(s * 1.4f, 0, 1); G.Zoom(.94f + .06f * s, Pad + Wd / 2f, Pad + Hg / 2f); bool dark = Look.Dark;
+        if (shown != page) { shown = page; scroll = 0; Kick("scroll", 0); Kick("page", 0); edit = ""; Task.Run(() => { var c = (Hw.Quiet != null, Hw.HasMic, Hw.Speakers().Count > 1); App.Post(() => { can = c; Dirty = true; }); }); } G.Alpha = Math.Clamp(s * 1.4f, 0, 1); G.Zoom(.94f + .06f * s, Pad + Wd / 2f, Pad + Hg / 2f); bool dark = Look.Dark;
         G.Glass(Pad, Pad, Wd, Hg, 26, new(new(dark ? .115f : .965f), 1, 8, 0, 0, 1, dark ? .30f : .5f, .50f)); G.Glass(Pad + 8, Pad + 8, Side, Hg - 16, 19, Look.Panel with { Shadow = .10f, TintA = MathF.Max(.62f, Look.Panel.TintA) }); Move0();
 
         for (int i = 0; i < pages.Length; i++)
@@ -193,7 +193,7 @@ sealed class SettingsWindow : Surface
     }
     void General()
     {
-        var o = Set.I; var l = new List<Row> { new(40, y => { Say(y, "Start with Windows"); bool v = App.Startup; if (Switch("start", X0 + CW - 52, y + 20, v)) { App.Startup = !v; Dirty = true; } }) }; if (N.Monitors().Count > 1) l.Add(On("Menu bar on every screen", o.SecondBar, v => { o.SecondBar = v; App.Post(Shell.Build); })); Card(l.ToArray());
+        var o = Set.I; var l = new List<Row> { new(40, y => { Say(y, "Start with Windows"); bool v = App.Startup; if (Switch("start", X0 + CW - 52, y + 20, v)) { App.Startup = !v; Set.I.Startup = !v; Set.Changed(); } }) }; if (N.Monitors().Count > 1) l.Add(On("Menu bar on every screen", o.SecondBar, v => { o.SecondBar = v; App.Post(Shell.Build); })); Card(l.ToArray());
         Card(new Row(50, y => { Say(y, "Reset all settings", "Your dock icons stay where they are"); if (Push("reset", X0 + CW - 112, y + 25, 98, reset ? "Really reset" : "Reset…", reset)) { if (!reset) reset = true; else { reset = false; Stage.Switch(false); Set.I = new Set(); Set.Changed(); App.Post(Shell.Build); App.Post(Board.Build); } } }), new Row(50, y => { Say(y, "Turn off Mac Look", "Brings the Windows taskbar back. Start it again from the Start menu."); if (Push("off", X0 + CW - 96, y + 25, 82, "Turn Off")) App.TurnOff(); }));
     }
 }

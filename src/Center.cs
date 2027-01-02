@@ -6,12 +6,14 @@ namespace MacLook;
 sealed class Center : Pop
 {
     const int Pad = 40, Wd = 312, Gap = 10; readonly Mon mon; float vol; bool dark, mic, micOff, list; bool? quiet; string speaker = ""; List<(string id, string name, bool on)> outs = new(); long held; int acts; bool asking;
-    public Center(Mon m) : base("center", m, m.Wd - Wd - 10 - Pad, Set.I.BarSize + 6 - Pad, Wd + 2 * Pad, Math.Min(780, m.Hg - 160) + 2 * Pad) { mon = m; if (Set.I.Display && !App.Shots) Lamp.Find(); Take(Ask()); App.Every("center", 500, Again); }
+    public Center(Mon m) : base("center", m, m.Wd - Wd - 10 - Pad, Set.I.BarSize + 6 - Pad, Wd + 2 * Pad, Math.Min(780, m.Hg - 160) + 2 * Pad) { mon = m; if (Set.I.Display && !App.Shots) Lamp.Find(); Take(known.Outs == null ? Ask() : known); App.Every("center", 500, Again); Again(); }
     public override void Destroy() { App.Stop("center"); base.Destroy(); }
     protected override float OpenTime => .42f; protected override float OpenDamp => .80f;
+    /// What was true the last time it was open. It opens with that at once, and a moment later with what is true now.
+    static Now known; public static void Prime() => Task.Run(() => { try { var s = Ask(); App.Post(() => known = s); } catch (Exception e) { App.Log(e); } });
     record struct Now(float Vol, bool? Quiet, bool Dark, bool Mic, bool MicOff, List<(string id, string name, bool on)> Outs, string Speaker);
     static Now Ask() { var o = Set.I; bool mic = o.Mic && Hw.HasMic; var outs = o.Speakers ? Hw.Speakers() : new(); return new(Hw.Volume, o.Focus ? Hw.Quiet : null, Hw.Dark, mic, mic && Hw.MicOff, outs, App.Shots ? "Speakers" : outs.FirstOrDefault(s => s.on).name ?? Hw.Speaker); }
-    void Take(Now s) { if (Environment.TickCount64 - held > 600) vol = s.Vol; (quiet, dark, mic, micOff, outs, speaker) = (s.Quiet, s.Dark, s.Mic, s.MicOff, s.Outs, s.Speaker); if (Set.I.Media && !App.Shots) Player.Look(); Dirty = true; }
+    void Take(Now s) { known = s; if (Environment.TickCount64 - held > 600) vol = s.Vol; (quiet, dark, mic, micOff, outs, speaker) = (s.Quiet, s.Dark, s.Mic, s.MicOff, s.Outs, s.Speaker); if (Set.I.Media && !App.Shots) Player.Look(); Dirty = true; }
     /// Asks away from the thread that draws, since the answers take longer than one picture may. An answer from before a click is not used.
     async void Again() { if (asking) return; asking = true; int before = acts; try { var s = await Task.Run(Ask); if (acts == before) Take(s); } finally { asking = false; } }
 

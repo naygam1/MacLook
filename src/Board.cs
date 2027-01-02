@@ -33,7 +33,7 @@ static class Board
     public static readonly List<Widget> Shown = new(); public static List<Todo> Todos => it.Todos; static List<Placed> All => it.Widgets; const float Step = 90, EdgeX = 16, EdgeY = 14; static bool up; static int minute = -1, tick;
     public static bool Editing => Pop.Cur is Gallery;
     /// Whether the hand for the seconds runs. Not on battery and not during a game.
-    public static bool Sweeping => !Shell.Gaming && (!Battery.Here || Battery.Plugged);
+    public static bool Sweeping => !Shell.Gaming && !Shell.Playing && (!Battery.Here || Battery.Plugged);
 
     public static void Load()
     {
@@ -67,7 +67,7 @@ static class Board
     /// Where the window of a widget goes, from the corner of its screen.
     public static (float x, float y) At(Mon m, Placed p) { var a = Shell.Area(m); float z = Zoom(m); return ((a.R - m.R.L) / z - p.L - Face.Sizes[p.Size].w - Widget.Pad, (a.T - m.R.T) / z + p.T - Widget.Pad); }
 
-    static void Make(Placed p, bool pop) { if (!Set.I.Widgets || p.M is not { } m || Shell.Gaming && m.Primary) return; var w = new Widget(m, m with { Z = Zoom(m) }, p, pop); Shown.Add(w); w.Show(true); if (up) Raise(w); }
+    static void Make(Placed p, bool pop) { if (!Set.I.Widgets || p.M is not { } m) return; var w = new Widget(m, m with { Z = Zoom(m) }, p, pop); Shown.Add(w); if (Shell.Full(m.R)) return; w.Show(true); if (up) Raise(w); }
     /// Makes all widgets again; after a change that concerns all of them.
     public static void Build() { foreach (var w in Shown.ToArray()) w.Destroy(); Spread(); foreach (var p in All) Make(p, false); Wake(); }
     /// Starts what some widgets need all the time, and stops it once they are gone.
@@ -151,7 +151,7 @@ sealed class Widget : Surface
 
         float s = Ease("seen", leaving ? 0 : 1, leaving ? .24f : .42f, leaving ? 1 : .78f), lift = Ease("lift", moving, .2f); if (leaving && s < .02f) { App.Post(Destroy); return; } G.Alpha = Math.Clamp(s * 1.4f, 0, 1) * (1 - .45f * Ease("dim", o.WidgetDim && Shell.Front != null && !Board.Editing && MX < -9000, .4f)); G.Zoom(.7f + .3f * s + .03f * lift - .03f * Ease("press", Held && Active != null && !moving, .16f), Pad + w / 2, Pad + h / 2);
         var (glass, fill, fix) = Face.Plate(P, o.WidgetStyle, true); long now = Environment.TickCount64;
-        var spot = (Desk.Ground, X, Y); if (fix >= 0) (ink, judged) = (fix, spot); else if (ink < 0 || judged != spot && now > inkAt + Pause) { judged = spot; inkAt = now; looks++; float l = Desk.Luma(SX(Pad), SY(Pad), w * Z, h * Z, true); ink = ink < 0 ? l > .66f ? 0 : 1 : ink > .5f ? l > .72f ? 0 : 1 : l < .58f ? 1 : 0; float d = Math.Clamp(ink > .5f ? (l - .22f) * .95f : (.92f - l) * 1.1f, 0, .42f); if (Math.Abs(d - dim) > .06f) dim = d; } float v = Ease("ink", ink, .5f); if (fix < 0) glass = glass with { Tint = new(v > .5f ? .04f : 1), TintA = Math.Min(.9f, glass.TintA + Ease("dim2", dim, .5f)) }; // the closer the desktop comes to the colour of the text, the more the glass holds against it
+        var spot = (Desk.Ground, X, Y); if (fix >= 0) (ink, judged) = (fix, spot); else if (ink < 0 || judged != spot && now > inkAt + Pause && (moving || !App.Moving)) { judged = spot; inkAt = now; looks++; float l = Desk.Luma(SX(Pad), SY(Pad), w * Z, h * Z, true); ink = ink < 0 ? l > .66f ? 0 : 1 : ink > .5f ? l > .72f ? 0 : 1 : l < .58f ? 1 : 0; float d = Math.Clamp(ink > .5f ? (l - .22f) * .95f : (.92f - l) * 1.1f, 0, .42f); if (Math.Abs(d - dim) > .06f) dim = d; } float v = Ease("ink", ink, .5f); if (fix < 0) glass = glass with { Tint = new(v > .5f ? .04f : 1), TintA = Math.Min(.9f, glass.TintA + Ease("dim2", dim, .5f)) }; // the closer the desktop comes to the colour of the text, the more the glass holds against it
         if (P.Kind != "photos" || Pics?.Pic == null) G.Glass(Pad, Pad, w, h, Face.R, glass); else G.Box(Pad + 3, Pad + 5, w - 6, h, Face.R, Look.Gray(0, .22f)); if (fill is { } f) G.Fall(Pad, Pad, w, h, Face.R, f.top, f.low); Face.Draw(this, P, new Pen(v), Pad, Pad, true, Pics);
         float e = Ease("edit", Board.Editing && !leaving, .22f); if (e > .01f) { float cx = Pad + 7, cy = Pad + 7; G.Dot(cx, cy + 1, 12.5f * e, Look.Gray(0, .22f)); G.Dot(cx, cy, 12 * e, Look.Gray(.93f)); G.Line(cx - 5 * e, cy, cx + 5 * e, cy, Look.Gray(.15f), 2, true); if (Click("minus", cx - 13, cy - 13, 26, 26)) App.Post(() => Board.Remove(this)); }
         if (RUp) { int x = SX(MX), y = SY(MY); App.Post(() => Menu.Open(this, "widget", Board.Options(this), x, y, 2)); } float z = e > .5f ? 6 : 0; if (!Held) Zone(Pad - z, Pad - z, Pad + w, Pad + h);

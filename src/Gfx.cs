@@ -64,12 +64,15 @@ static unsafe class G
           float dark=B.w*exp(-pow(max(sd(p-float2(0,F.x))+F.y*.25,0)/F.y,2)*2)+.16*saturate(1-abs(d-.7)); dark=saturate(dark)*(1-cov);
           return float4(saturate(c)*cov,cov+dark)*B.x*fade; }
 
+        // Brings a picture to a small size the way a good photo editor does: 36 places around every pixel, weighted so that edges stay sharp.
+        float4 fine(Texture2D t,float2 g,float2 dx,float2 dy){ float4 c=0; float w=0; [unroll] for(int j=0;j<6;j++) [unroll] for(int k=0;k<6;k++){ float2 o=float2(k,j)*.5-1.25,a=abs(o),f=a<1?(1.5*a-2.5)*a*a+1:((-.5*a+2.5)*a-4)*a+2; c+=t.SampleGrad(L,g+dx*o.x+dy*o.y,dx*.5,dy*.5)*f.x*f.y; w+=f.x*f.y; } c=saturate(c/w); return float4(min(c.rgb,max(c.a,S.w)),c.a); }
+
         // A: corner, style, kind, picture of its own shape; B: strength, size of the picture on its plate, shine, shadow; F: plate colour, pressed; D: colour of the logo on dark plates
         float4 icon(V i):SV_Target{
           float2 p=i.q,n; float d=edge(p,n); float cov=saturate(.5-d); float2 u=(p-R.xy)/R.zw, g=(u-.5)/B.y+.5;
-          float4 a=X2.Sample(Q,g); float q=X3.Sample(Q,g).r; if(any(g<0)||any(g>1)){ a=0; q=0; } float3 c; int style=(int)A.y, kind=(int)A.z; float s=shine(n);
+          float2 sz; X2.GetDimensions(sz.x,sz.y); float2 dx=ddx(g),dy=ddy(g); float few=max(1,1/max(length(dx*sz),.01)); dx*=few; dy*=few; int style=(int)A.y, kind=(int)A.z; float4 a=fine(X2,g,dx,dy); float q=0; [branch] if(style>0) q=fine(X3,g,dx,dy).r; if(any(g<0)||any(g>1)){ a=0; q=0; } float3 c; float s=shine(n);
           if(kind==3){ float3 b=a.rgb; if(style>=2) b=lerp(dot(a.rgb,lw),dot(a.rgb,lw)*T.rgb*1.6,style==3?.8:0); return float4(b*(1-F.w*.35),a.a)*B.x; }
-          if(style==0) c=kind==2?lerp(1,.90,u.y)*(1-a.a)+a.rgb:a.rgb+F.rgb*(1-a.a);
+          if(style==0) c=kind==2?lerp(1,.90,u.y)*F.rgb*(1-a.a)+a.rgb:a.rgb+F.rgb*(1-a.a);
           else if(style==1){ float3 pl=lerp(float3(.25,.25,.27),float3(.09,.09,.10),u.y); c=kind==0?lerp(pl,lerp(a.rgb/max(a.a,.01),D.rgb,D.a),q):kind==2?pl*(1-a.a)+lerp(a.rgb,D.rgb*a.a,D.a):(a.rgb+F.rgb*(1-a.a))*.82; }
           else if(style==2){ float m=saturate(1+d/(9*E.x)); float3 b=behind(p-n*9*E.x*(1-sqrt(saturate(1-m*m))),.15); c=lerp(lerp(b,T.rgb,T.a),1,q*.96); }
           else { float3 pl=T.a>.5?lerp(float3(.22,.22,.24),float3(.08,.08,.09),u.y):T.rgb*lerp(1.12,.80,u.y); c=lerp(pl,T.a>.5?T.rgb*lerp(1.25,.95,u.y)+.08:1,q*.97); }
@@ -98,6 +101,7 @@ static unsafe class G
     {
         D3D11.D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, null, out Dev, out Ctx).CheckError();
         using (var mt = Ctx.QueryInterface<ID3D11Multithread>()) mt.SetMultithreadProtected(true); // the picture behind the glass is delivered from another thread
+        using (var q = Dev.QueryInterface<IDXGIDevice1>()) q.MaximumFrameLatency = 16; // all our windows share this queue; if it is short, one waits for the other
         var x = Dev.QueryInterface<IDXGIDevice>(); Card = x.GetAdapter().Description.Description; fac = x.GetAdapter().GetParent<IDXGIFactory2>(); comp = DComp.DCompositionCreateDevice<IDCompositionDevice>(x);
         f2 = D2D1.D2D1CreateFactory<ID2D1Factory1>(); soft = f2.CreateStrokeStyle(new StrokeStyleProperties1 { StartCap = CapStyle.Round, EndCap = CapStyle.Round, DashCap = CapStyle.Round, LineJoin = LineJoin.Round, MiterLimit = 4 }); D = f2.CreateDevice(x).CreateDeviceContext(DeviceContextOptions.None); brush = D.CreateSolidColorBrush(new Color4(1, 1, 1)); D.TextAntialiasMode = Vortice.Direct2D1.TextAntialiasMode.Grayscale;
         dw = DWrite.DWriteCreateFactory<IDWriteFactory5>(); IDWriteFontSetBuilder1 set = dw.CreateFontSetBuilder(); foreach (var f in new[] { "Inter.ttf", "Symbols.ttf" }) set.AddFontFile(dw.CreateFontFileReference(Path.Combine(AppContext.BaseDirectory, "assets", f))); fonts = dw.CreateFontCollectionFromFontSet(set.CreateFontSet());
@@ -189,9 +193,10 @@ static unsafe class G
     }
 
     /// An app icon in the chosen style, or any other picture with rounded corners (style 0).
-    public static void Icon(Art a, float x, float y, float s, float round, IconLook look, float press = 0, float alpha = 1, bool shadow = true)
+    public static void Icon(Art a, float x, float y, float s, float round, IconLook look, float press = 0, float alpha = 1, bool shadow = true, bool free = false)
     {
-        alpha *= Alpha; if (a?.Pic == null || alpha <= .002f || s < 1) return; Solid(); x = x * zoom + zx; y = y * zoom + zy; s *= zoom; var (R, k) = Corner(round * s, s, s); var st = a.Kind == 3 && look.Style == 1 ? 0 : look.Style;
+        alpha *= Alpha; if (a?.Pic == null || alpha <= .002f || s < 1) return; Solid(); x = x * zoom + zx; y = y * zoom + zy; s *= zoom; if (!free && zoom == unit) { s = MathF.Round(s); x = MathF.Round(x); y = MathF.Round(y); } // edges that lie between two pixels look soft; free = it is moving, and would jerk from pixel to pixel
+        var (R, k) = Corner(round * s, s, s); var st = a.Kind == 3 && look.Style == 1 ? 0 : look.Style;
         var tint = st == 2 ? new Vector4(.05f, .05f, .07f, .30f) : new Vector4(Look.Rgb(look.Tint), look.Dark ? 1 : 0);
         Shade(psIcon, new Con { R = new(x, y, s, s), S = new(cur.PW, cur.PH, cur.Mg, 0), A = new(R, st, a.Kind, 0), T = tint, B = new(alpha, a.Kind == 2 ? .74f : a.Kind == 1 || a.Kind == 0 ? a.Zoom : 1, st == 2 ? .55f : .22f, shadow ? .30f : 0), E = new(unit, 0, k, shadow ? 14 * unit : 2), F = new(a.Plate, press), D = a.OnDark, U = cur.Scene?.Edge ?? default }, cur.Scene?.Full?.S, cur.Scene?.Soft?.S, a.Pic.S, a.Mask?.S);
     }

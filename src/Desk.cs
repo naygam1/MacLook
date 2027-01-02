@@ -39,10 +39,10 @@ static unsafe class Desk
     sealed class Cap : IDisposable
     {
         public readonly IntPtr H; public ID3D11ShaderResourceView Srv; public RECT R, Place; public long Seen; public volatile bool Lost; public volatile bool Fresh; public int Count; public Windows.Graphics.SizeInt32 Size => size; public readonly List<RECT> Changed = new();
-        readonly GraphicsCaptureItem item; readonly Direct3D11CaptureFramePool pool; readonly GraphicsCaptureSession ses; Direct3D11CaptureFrame frame; ID3D11Texture2D tex; Windows.Graphics.SizeInt32 size; int pace; readonly bool desk; bool busy, gone; long due; int[] px, spare; public readonly bool Still;
+        readonly GraphicsCaptureItem item; readonly Direct3D11CaptureFramePool pool; readonly GraphicsCaptureSession ses; Direct3D11CaptureFrame frame; ID3D11Texture2D tex; Windows.Graphics.SizeInt32 size; int pace; readonly bool desk; bool busy, gone; long due; int[] px, spare; public readonly bool Still, Plain; // Plain = a game, which is never copied: a dark plate stands for it
         public Cap(IntPtr h, int ms, bool desktop = false)
         {
-            H = h; desk = desktop; if (Still = !live) { pace = ms; return; }
+            H = h; desk = desktop; if (Plain = !desktop && Games.Is(h)) { Srv = dark.S; return; } if (Still = !live) { pace = ms; return; }
             try
             {
             item = Item(h); size = item.Size; item.Closed += (_, _) => { Lost = true; App.Wake(); };
@@ -52,10 +52,10 @@ static unsafe class Desk
             catch { ses?.Dispose(); pool?.Dispose(); Still = true; pace = ms; }
         }
         /// At most one new picture every so many milliseconds.
-        public void Pace(int ms) { if (pace == ms) return; pace = ms; if (!Still) ses.MinUpdateInterval = TimeSpan.FromMilliseconds(ms); }
+        public void Pace(int ms) { if (pace == ms || Plain) return; pace = ms; if (!Still) ses.MinUpdateInterval = TimeSpan.FromMilliseconds(ms); }
         public bool Poll()
         {
-            if (gone) return false; if (Still)
+            if (gone || Plain) return false; if (Still)
             {
                 if (!busy && Environment.TickCount64 >= due) Print(); if (!Fresh || px == null) return false; Fresh = false; Changed.Clear(); Add(0, 0, R.W, R.H); Drop();
                 var p = G.Picture(px, size.Width, size.Height); tex = p.T; Srv = p.S; Lids.Clean(H, tex, size.Width); G.Ctx.GenerateMips(Srv); Count++; return true;
@@ -83,30 +83,31 @@ static unsafe class Desk
         }
         const int Near = 24; // blur and bending reach this far past the edge of the glass
         void Add(int x, int y, int w, int h) => Changed.Add(new() { L = R.L + x - Near, T = R.T + y - Near, R = R.L + x + w + Near, B = R.T + y + h + Near });
-        void Drop() { Srv?.Dispose(); Srv = null; tex?.Dispose(); tex = null; frame?.Dispose(); frame = null; }
+        void Drop() { if (Plain) { Srv = null; return; } Srv?.Dispose(); Srv = null; tex?.Dispose(); tex = null; frame?.Dispose(); frame = null; }
         /// In the background, because closing waits for an answer of Windows. While the main thread waits, Windows calls in there: that once closed the same copy twice, and the program waited for itself forever.
-        public void Dispose() { if (gone) return; gone = true; if (!Still) Task.Run(() => { try { ses.Dispose(); pool.Dispose(); } catch (Exception e) { App.Log(e); } }); Drop(); }
+        public void Dispose() { if (gone) return; gone = true; if (!Still && !Plain) Task.Run(() => { try { ses.Dispose(); pool.Dispose(); } catch (Exception e) { App.Log(e); } }); Drop(); }
     }
 
+    static Tex dark, rest; static RECT restAt; // rest = the last picture of the desktop, for the time in which it is not followed
     static Cap wall; static readonly Dictionary<IntPtr, Cap> caps = new(); static readonly HashSet<IntPtr> starting = new(); static readonly Dictionary<IntPtr, long> bad = new(); static List<Cap> under = new(); static bool on, told; static long retry;
     /// Goes up every time the picture has changed; Ground = only when the wallpaper has.
     public static long Stamp { get; private set; } public static long Ground { get; private set; } public static bool On => on || Stand != null;
     /// False while a window behind the glass has not been captured yet.
-    public static bool Ready => starting.Count == 0 && under.All(c => c.Srv != null) && wall?.Srv != null;
+    public static bool Ready => !on || starting.Count == 0 && under.All(c => c.Srv != null) && wall?.Srv != null;
 
     public static void Start()
     {
         on = true; if (wall != null) return;
         try
         {
-            if (rt == null) { rt = Device(G.Dev); live = !App.Calm && Ask(); }
+            dark ??= G.Picture([0xFF1B1B1E], 1, 1); if (rt == null) { rt = Device(G.Dev); live = !App.Calm && Ask(); }
             var desk = N.FindWindowEx(0, 0, "Progman", null); if (desk == 0) throw new InvalidOperationException("no desktop window yet"); wall = new Cap(desk, 33, true); N.GetWindowRect(desk, out wall.R); if (!told) App.Log($"live copies of windows: {live}, of the desktop: {!wall.Still}"); told = true;
         }
         catch (Exception e) { App.Log(e); retry = Environment.TickCount64 + 3000; }
     }
     public static void Stop()
     {
-        on = false; wall?.Dispose(); wall = null; foreach (var c in caps.Values) c.Dispose(); caps.Clear(); under.Clear(); Stamp++; Ground++;
+        on = false; if (wall?.Srv != null) { rest?.Dispose(); rest = G.Keep(wall.Srv, Math.Max(1, wall.R.W / 2), Math.Max(1, wall.R.H / 2)); restAt = wall.R; } wall?.Dispose(); wall = null; foreach (var c in caps.Values) c.Dispose(); caps.Clear(); under.Clear(); Stamp++; Ground++;
         GC.Collect(); // the graphics driver's memory is only given back once .NET has cleaned up its wrappers
     }
 
@@ -115,9 +116,9 @@ static unsafe class Desk
     public static void Poll()
     {
         if (!on) return; if ((wall == null || wall.Lost) && Environment.TickCount64 >= retry) { retry = Environment.TickCount64 + 3000; wall?.Dispose(); wall = null; Start(); } // Explorer restarts and driver resets land here
-        bool any = false, fresh = false; void Take(Cap c, bool moved) { if (c.Poll() | moved && (fresh = true)) foreach (var s in Surface.All) if (s.Live && !(s.Low && c != wall) && (moved || c.Changed.Any(r => N.Hits(s.GlassZone, r)))) any = s.Dirty = true; }
-        long now = Environment.TickCount64; if (wall != null && now >= next) { Take(wall, false); if (any) { Ground++; next = now + 30; } }
-        foreach (var c in under) { var r = N.Frame(c.H); bool moved = !r.Equals(c.R); c.R = r; Take(c, moved); }
+        bool any = false, fresh = false; void Take(Cap c, bool moved) { if (c.Poll() | moved && (fresh = true)) foreach (var s in Surface.All) if (s.Live && !(s.Low && c != wall) && (moved || c.Changed.Any(r => N.Hits(s.GlassZone, r)))) any = s.Behind = true; }
+        long now = Environment.TickCount64; if (wall != null && now >= next) { Take(wall, false); if (any) { Ground++; next = now + (Shell.Playing ? 500 : 30); if (rest != null) { rest.Dispose(); rest = null; } } }
+        foreach (var c in under) { var r = N.Frame(c.H); bool moved = !r.Equals(c.R); c.R = r; if (moved) swift = now + 250; Take(c, moved); }
         foreach (var c in caps.Values) { if (!N.IsIconic(c.H) && N.Frame(c.H) is { L: > -30000 } r) c.Place = r; if (!under.Contains(c) && c.Poll()) { fresh = true; if (Stage.Waits(c.H)) Stage.Wake(); } }
         if (any) Stamp++; if (fresh) Mission.Wake();
     }
@@ -125,21 +126,26 @@ static unsafe class Desk
     /// Only for the test pictures: a picture that stands in for the desktop, without any windows.
     public static Tex Stand; static RECT standAt;
     public static void Pretend(string file) { using var b = new System.Drawing.Bitmap(file); var d = b.LockBits(new(0, 0, b.Width, b.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb); var px = new int[b.Width * b.Height]; Marshal.Copy(d.Scan0, px, 0, px.Length); b.UnlockBits(d); for (int i = 0; i < px.Length; i++) px[i] |= unchecked((int)0xFF000000); Stop(); Stand = G.Picture(px, b.Width, b.Height); standAt = N.Monitors().First(m => m.Primary).R; Stamp++; Ground++; }
+    /// Looks which windows can be seen, and which widgets they hide.
+    public static List<(IntPtr h, RECT r)> Cover()
+    {
+        var open = N.Handles(out int under0); var shown = open.Take(under0).Where(h => !N.IsIconic(h)).Select(h => (h, r: N.Frame(h))).ToList(); if (N.Bare || Mission.Shown) shown.Clear(); Board.Lift(N.Bare); Stage.Lift(N.Bare); // "show desktop": the windows lie under it then
+        foreach (var s in Surface.All) if (s.Low) { var z = s.GlassZone; s.Covered = Mission.Shown || shown.Any(w => w.r.L <= z.L && w.r.T <= z.T && w.r.R >= z.R && w.r.B >= z.B); } return shown;
+    }
     /// Finds the windows that lie behind our glass and starts copying them.
     public static void Search()
     {
-        if (!on) return; var zones = Surface.All.Where(s => s.Visible && s.Live && !s.Low).Select(s => s.GlassZone).ToList(); var now = new List<IntPtr>(); var open = N.Handles(out int under0); var shown = open.Take(under0).Where(h => !N.IsIconic(h)).Select(h => (h, r: N.Frame(h))).ToList(); if (N.Bare || Mission.Shown) shown.Clear(); Board.Lift(N.Bare); Stage.Lift(N.Bare); // "show desktop": the windows lie under it then
-        foreach (var s in Surface.All) if (s.Low) { var z = s.GlassZone; s.Covered = Mission.Shown || shown.Any(w => w.r.L <= z.L && w.r.T <= z.T && w.r.R >= z.R && w.r.B >= z.B); }
+        if (!on) return; var zones = Surface.All.Where(s => s.Visible && s.Live && !s.Low).Select(s => s.GlassZone).ToList(); var now = new List<IntPtr>(); var shown = Cover(); bool play = Shell.Playing; wall?.Pace(play ? 500 : 33);
         if (zones.Count > 0) foreach (var (h, r) in shown)
             {
                 if (!zones.Any(z => N.Hits(z, r))) continue; now.Add(h);
                 if (now.Count == 6 || zones.All(z => r.L <= z.L && r.T <= z.T && r.R >= z.R && r.B >= z.B)) break; // nothing behind this one can be seen
             }
-        var front = N.GetForegroundWindow(); bool more = Set.I.Genie && !now.Contains(front) && shown.Any(w => w.h == front); // the window in front is always copied, so there is a picture of it the moment it is minimized
+        var front = N.GetForegroundWindow(); bool more = Set.I.Genie && !play && !now.Contains(front) && shown.Any(w => w.h == front); // the window in front is always copied, so there is a picture of it the moment it is minimized
         long t = Environment.TickCount64; var list = new List<Cap>();
         foreach (var h in (more ? now.Append(front) : now).Concat(Extra).Concat(Stage.Wins).Distinct())
         {
-            if (caps.TryGetValue(h, out var c)) { bool seen = now.Contains(h); c.Seen = t; c.Pace(seen || Extra.Contains(h) ? 33 : Stage.Waits(h) ? 250 : 100); if (!c.Lost && seen) list.Insert(0, c); continue; }
+            if (caps.TryGetValue(h, out var c)) { bool seen = now.Contains(h); c.Seen = t; c.Pace(play ? 500 : seen || Extra.Contains(h) ? 33 : Stage.Waits(h) ? 250 : 100); if (!c.Lost && seen) list.Insert(0, c); continue; }
             if (!bad.ContainsKey(h) && starting.Add(h)) Task.Run(() => { Cap n = null; try { n = new Cap(h, 33); } catch { } App.Post(() => { starting.Remove(h); if (n == null) return; if (!on) { n.Dispose(); return; } n.Seen = Environment.TickCount64; caps[h] = n; Search(); }); });
         }
         if (!list.SequenceEqual(under)) { under = list; foreach (var c in under) { c.Fresh = true; c.R = N.Frame(c.H); } Stamp++; foreach (var s in Surface.All) if (s.Live) s.Dirty = true; }
@@ -153,12 +159,14 @@ static unsafe class Desk
     /// The newest picture of a window and where it stood; null if it is not being copied.
     public static (ID3D11ShaderResourceView pic, RECT at)? Grab(IntPtr h) { if (!on || !caps.TryGetValue(h, out var c)) return null; c.Poll(); return c.Srv == null || c.Place.W < 2 ? null : (c.Srv, c.Place); }
     /// True while windows lie behind the glass, so their movements have to be followed.
-    public static bool Following => under.Count > 0;
+    public static bool Following => under.Count > 0; static long swift;
+    /// A window behind the glass is being moved, and the glass has to keep up with it.
+    public static bool Swift => swift > 0 && Environment.TickCount64 < swift;
 
     /// Paints the part of the screen that starts at x, y into a texture. scale = how much of the screen one pixel covers. low = without the windows.
     public static void Paint(Tex to, float x, float y, float scale, float scaleY = 0, bool low = false)
     {
-        if (scaleY == 0) scaleY = scale; if (Stand != null) { G.Paste(to, Stand.S, (standAt.L - x) / scale, (standAt.T - y) / scaleY, standAt.W / scale, standAt.H / scaleY, true); return; } if (wall?.Srv == null) { G.Ctx.ClearRenderTargetView(to.R, new Vortice.Mathematics.Color4(.35f, .38f, .42f, 1)); return; }
+        if (scaleY == 0) scaleY = scale; if (Stand != null) { G.Paste(to, Stand.S, (standAt.L - x) / scale, (standAt.T - y) / scaleY, standAt.W / scale, standAt.H / scaleY, true); return; } if (wall?.Srv == null) { if (rest != null) G.Paste(to, rest.S, (restAt.L - x) / scale, (restAt.T - y) / scaleY, restAt.W / scale, restAt.H / scaleY, true); else G.Ctx.ClearRenderTargetView(to.R, new Vortice.Mathematics.Color4(.35f, .38f, .42f, 1)); return; }
         G.Paste(to, wall.Srv, (wall.R.L - x) / scale, (wall.R.T - y) / scaleY, wall.R.W / scale, wall.R.H / scaleY, true);
         if (!low) foreach (var c in under) if (c.Srv != null) G.Paste(to, c.Srv, (c.R.L - x) / scale, (c.R.T - y) / scaleY, c.R.W / scale, c.R.H / scaleY, false);
     }

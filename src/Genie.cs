@@ -19,7 +19,7 @@ sealed class Genie : Surface
     /// l = the window, and four short numbers for the place it flies to or comes from. True = answered.
     public static bool Ask(IntPtr l)
     {
-        var h = Marshal.ReadIntPtr(l); if (Shell.Dock.Slot(h) is not { } to) return false; all.TryGetValue(h, out var f);
+        var h = Marshal.ReadIntPtr(l); if (Games.Is(h)) return false; if (Shell.Dock.Slot(h) is not { } to) return false; all.TryGetValue(h, out var f);
         if (N.IsIconic(h) && Down(h, to)) { var r = all[h].R; to = new RECT { L = r.L, T = -30000, R = r.R, B = r.H - 30000 }; } // so far away that it is gone at once
         else if (f?.Landed > 0) to = f.R; else Forget(h);
         Marshal.Copy(new[] { (short)to.L, (short)to.T, (short)to.R, (short)to.B }, 0, l + 8, 4); return true;

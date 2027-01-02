@@ -65,7 +65,7 @@ sealed class Stage : Surface
     public static void Wake() { foreach (var s in all) s.Dirty = true; }
     static bool Fills(RECT r) => all.Any(s => r.L <= s.mon.R.L && r.T <= s.mon.R.T && r.R >= s.mon.R.R && r.B >= s.mon.R.B);
     /// Left alone: minimized windows, those that always stay on top, those of programs that run as administrator, and what fills a screen without a title bar, such as a game.
-    static bool Fits(IntPtr h, bool known) => !N.IsIconic(h) && (N.GetWindowLongPtrW(h, -20) & 8) == 0 && (known || N.Obeys(h) && ((N.GetWindowLongPtrW(h, -16) & 0xC00000) == 0xC00000 || !Fills(N.Frame(h))));
+    static bool Fits(IntPtr h, bool known) => !N.IsIconic(h) && !Games.Is(h) && (N.GetWindowLongPtrW(h, -20) & 8) == 0 && (known || N.Obeys(h) && ((N.GetWindowLongPtrW(h, -16) & 0xC00000) == 0xC00000 || !Fills(N.Frame(h))));
     /// A window that is new here is moved off the strip, as far as there is room.
     void Aside(IntPtr h)
     {

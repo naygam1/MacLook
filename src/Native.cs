@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -39,6 +40,10 @@ static unsafe partial class N
     [DllImport(U)] public static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport(U)] public static extern bool ShowWindowAsync(IntPtr h, int c);
     [DllImport(U)] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport(U)] static extern bool GetClientRect(IntPtr h, out RECT r);
+    [DllImport(U)] static extern bool ClientToScreen(IntPtr h, ref POINT p);
+    /// Where the inside of a window is on the screen, without its title bar and borders.
+    public static RECT Inside(IntPtr h) { var p = new POINT(); if (!GetClientRect(h, out var r) || !ClientToScreen(h, ref p)) return default; return new() { L = p.X, T = p.Y, R = p.X + r.R, B = p.Y + r.B }; }
     [DllImport(U)] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
     [DllImport(U)] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport(U, CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, string l, uint f, uint t, out IntPtr r);
@@ -120,10 +125,11 @@ static unsafe partial class N
         SendInput((uint)a.Length, a, sizeof(INPUT));
     }
 
-    static readonly Dictionary<uint, (string id, string exe)> procs = new();
+    static readonly ConcurrentDictionary<uint, (string id, string exe, long at)> procs = new();
+    /// Remembered for a few seconds only: Windows gives the number of a program that has ended to another one.
     public static (string id, string exe) Proc(uint pid)
     {
-        if (procs.TryGetValue(pid, out var v)) return v;
+        long now = Environment.TickCount64; if (procs.TryGetValue(pid, out var v) && now - v.at < 8000) return (v.id, v.exe);
         if (procs.Count > 300) procs.Clear();
         var h = OpenProcess(0x1000, false, pid); string id = null, exe = "";
         if (h != 0)
@@ -132,7 +138,7 @@ static unsafe partial class N
             s = new StringBuilder(260); n = 260; if (GetApplicationUserModelId(h, ref n, s) == 0) id = s.ToString();
             CloseHandle(h);
         }
-        return procs[pid] = (id, exe);
+        procs[pid] = (id, exe, now); return (id, exe);
     }
 
     /// False for the windows of programs that run as administrator: Windows does not let us close or move those.
@@ -195,6 +201,13 @@ static unsafe partial class N
         var dc = GetDC(0); GetDIBits(dc, bmp, 0, (uint)h, px, ref i, 0); ReleaseDC(0, dc); DeleteObject(bmp); return px;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct FILEINFO { public IntPtr icon; public int at; public uint what; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string type; }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SHGetFileInfoW(string file, uint attr, ref FILEINFO i, int size, uint how); static int blank = -1;
+    /// A program without a picture of its own: Windows shows an empty window for it.
+    public static bool Blank(string file)
+    {
+        if (!file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(file)) return false; var i = new FILEINFO(); int n = Marshal.SizeOf<FILEINFO>(); if (blank < 0 && SHGetFileInfoW("x.exe", 0x80, ref i, n, 0x4010) != 0) blank = i.at; return SHGetFileInfoW(file, 0, ref i, n, 0x4000) != 0 && i.at == blank;
+    }
     public static string Friendly(string exe)
     {
         try { var d = FileVersionInfo.GetVersionInfo(exe).FileDescription; if (!string.IsNullOrWhiteSpace(d)) return d.Trim(); } catch { }
