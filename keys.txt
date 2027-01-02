@@ -1,0 +1,33 @@
+screen: 0
+ok     at first Ctrl + Up opens Mission Control: True
+ok     a letter alone changes nothing
+ok     holding the new keys never opens it
+ok     Alt + W is saved
+ok     Alt + W opens it
+ok     the old Ctrl + Up opens Mission Control: False
+ok     Alt + W, now chosen twice, opens Mission Control: True
+ok     Ctrl + Shift + J is saved
+ok     Ctrl + Shift + J opens the app windows
+ok     Alt + Space is saved and switched on
+ok     Alt + Q is saved
+ok     Alt + W after Esc opens Mission Control: True
+ok     Alt + W after a click elsewhere opens Mission Control: True
+ok     Alt + W after another window came to the front opens Mission Control: True
+ok     both changed places
+ok     Ctrl + Down opens Mission Control: True
+ok     and back
+ok     Ctrl + Up opens Mission Control: True
+ok     another program takes Ctrl + Alt + J
+ok     nothing changed
+ok     Alt + W after the window was closed opens Mission Control: True
+ok     another program takes Ctrl + Down
+ok     Alt + W after a new start opens Mission Control: True
+running: 2
+2027-01-02T20:17:48 started 
+2027-01-02T20:17:48 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 
+2027-01-02T20:17:48 live copies of windows: False, of the desktop: False
+2027-01-02T20:17:55 icon list not used: 1 right, 0 wrong
+2027-01-02T20:19:01 started 
+2027-01-02T20:19:02 version 2.2.0+4126fc05a0baa5e3d6fbddca63b2313afe0ebccb, Windows 26100.34034, Microsoft Basic Render Driver, screens: 1920x1080 at 
+2027-01-02T20:19:02 live copies of windows: False, of the desktop: False
+2027-01-02T20:19:08 icon list not used: 1 right, 0 wrong
